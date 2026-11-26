@@ -7,11 +7,13 @@ internal sealed class FlyCamera(IKeyboard keyboard, IMouse mouse)
 {
     private const float LookSensitivity = 0.003f;
     private const float MaximumPitch = MathF.PI / 2 - 0.01f;
-    private const float MoveSpeed = 3.0f;
+    private const float DefaultMoveSpeed = 3.0f;
 
     private Vector3 _position = new(0, 0.65f, 4);
     private float _yaw;
     private float _pitch = -0.16f;
+    private float _moveSpeed = DefaultMoveSpeed;
+    private float _farPlane = 250f;
     private Vector2 _lastMousePosition;
     private bool _looking;
 
@@ -32,15 +34,26 @@ internal sealed class FlyCamera(IKeyboard keyboard, IMouse mouse)
 
         if (movement != Vector3.Zero)
         {
-            _position += Vector3.Normalize(movement) * (MoveSpeed * deltaTime);
+            _position += Vector3.Normalize(movement) * (_moveSpeed * deltaTime);
         }
     }
 
     public Matrix4x4 GetViewProjection(float aspectRatio)
     {
         var view = Matrix4x4.CreateLookAt(_position, _position + Forward, Vector3.UnitY);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, aspectRatio, 0.05f, 250f);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, aspectRatio, 0.05f, _farPlane);
         return view * projection;
+    }
+
+    public void Reset(float fieldExtent)
+    {
+        _position = fieldExtent == 0
+            ? new Vector3(0, 0.65f, 4)
+            : new Vector3(0, fieldExtent * 0.66f, fieldExtent * 0.82f);
+        _yaw = 0;
+        _pitch = -MathF.Atan2(_position.Y, _position.Z);
+        _moveSpeed = Math.Max(DefaultMoveSpeed, fieldExtent * 0.25f);
+        _farPlane = Math.Max(250f, fieldExtent * 4);
     }
 
     private void UpdateLook()

@@ -62,6 +62,13 @@ public sealed class Mesh : IDisposable
         _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, null);
     }
 
+    internal unsafe void DrawInstanced(uint count)
+    {
+        ObjectDisposedException.ThrowIf(_vertexArray == 0, this);
+        _gl.BindVertexArray(_vertexArray);
+        _gl.DrawElementsInstanced(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, null, count);
+    }
+
     public void Dispose()
     {
         if (_vertexArray != 0)

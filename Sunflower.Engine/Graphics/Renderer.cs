@@ -13,12 +13,19 @@ public sealed class Renderer : IDisposable
 
         uniform mat4 uWorld;
         uniform mat4 uViewProjection;
+        uniform bool uInstanced;
+        layout(std430, binding = 0) readonly buffer InstanceTransforms
+        {
+            mat4 transforms[];
+        };
+
         out vec3 vNormal;
 
         void main()
         {
-            vNormal = transpose(inverse(mat3(uWorld))) * aNormal;
-            gl_Position = uViewProjection * uWorld * vec4(aPosition, 1.0);
+            mat4 world = uInstanced ? transforms[gl_InstanceID] : uWorld;
+            vNormal = transpose(inverse(mat3(world))) * aNormal;
+            gl_Position = uViewProjection * world * vec4(aPosition, 1.0);
         }
         """;
 
@@ -43,6 +50,7 @@ public sealed class Renderer : IDisposable
     private readonly int _viewProjection;
     private readonly int _color;
     private readonly int _directionToLight;
+    private readonly int _instanced;
     private int _width;
     private int _height;
 
@@ -58,12 +66,42 @@ public sealed class Renderer : IDisposable
         _viewProjection = _shader.GetUniformLocation("uViewProjection");
         _color = _shader.GetUniformLocation("uColor");
         _directionToLight = _shader.GetUniformLocation("uDirectionToLight");
+        _instanced = _shader.GetUniformLocation("uInstanced");
     }
 
-    public float AspectRatio => (float)_width / _height;
+    public float AspectRatio => _height > 0 ? (float)_width / _height : 1f;
+
+    public int DrawCalls { get; private set; }
 
     public Mesh CreateMesh(ReadOnlySpan<Vertex> vertices, ReadOnlySpan<uint> indices) =>
         new(_gl, vertices, indices);
+
+    public InstanceBuffer CreateInstanceBuffer() => new(_gl);
+
+    public GpuTimer CreateGpuTimer() => new(_gl);
+
+    public RenderTarget CreateRenderTarget(int width, int height) => new(_gl, width, height);
+
+    public void SetRenderTarget(RenderTarget target)
+    {
+        target.Bind();
+        _gl.Viewport(0, 0, (uint)target.Width, (uint)target.Height);
+    }
+
+    public void Present(RenderTarget target)
+    {
+        target.BlitToWindow(_width, _height);
+        _gl.Viewport(0, 0, (uint)_width, (uint)_height);
+    }
+
+    public void CheckGraphicsErrors()
+    {
+        var error = _gl.GetError();
+        if (error != GLEnum.NoError)
+        {
+            throw new InvalidOperationException($"OpenGL reported {error}.");
+        }
+    }
 
     public void Clear(Vector3 background)
     {
@@ -73,13 +111,36 @@ public sealed class Renderer : IDisposable
 
     public void Draw(Mesh mesh, Matrix4x4 world, Matrix4x4 viewProjection, Vector3 color, Vector3 directionToLight)
     {
-        _shader.Use();
+        SetLightingUniforms(viewProjection, color, directionToLight, instanced: false);
         _shader.SetMatrix(_world, world);
+        mesh.Draw();
+        DrawCalls++;
+    }
+
+    public void DrawInstanced(Mesh mesh, InstanceBuffer instances, Matrix4x4 viewProjection, Vector3 color,
+        Vector3 directionToLight)
+    {
+        if (instances.Count == 0)
+        {
+            return;
+        }
+
+        SetLightingUniforms(viewProjection, color, directionToLight, instanced: true);
+        instances.Bind();
+        mesh.DrawInstanced((uint)instances.Count);
+        DrawCalls++;
+    }
+
+    private void SetLightingUniforms(Matrix4x4 viewProjection, Vector3 color, Vector3 directionToLight, bool instanced)
+    {
+        _shader.Use();
+        _shader.SetBoolean(_instanced, instanced);
         _shader.SetMatrix(_viewProjection, viewProjection);
         _shader.SetVector(_color, color);
         _shader.SetVector(_directionToLight, directionToLight);
-        mesh.Draw();
     }
+
+    internal void BeginFrame() => DrawCalls = 0;
 
     internal void Resize(int width, int height)
     {

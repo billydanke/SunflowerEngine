@@ -12,7 +12,7 @@ public abstract class Application
     private const double MaximumFrameTime = 0.1;
     private IWindow? _window;
 
-    public void Run(string title, int width = 1280, int height = 720)
+    public void Run(string title, int width = 1280, int height = 720, bool vSync = true)
     {
         if (_window is not null)
         {
@@ -23,7 +23,7 @@ public abstract class Application
         options.Title = title;
         options.Size = new Vector2D<int>(width, height);
         options.WindowBorder = WindowBorder.Resizable;
-        options.VSync = true;
+        options.VSync = vSync;
         options.PreferredDepthBufferBits = 24;
         options.API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core,
             ContextFlags.ForwardCompatible, new APIVersion(4, 6));
@@ -58,6 +58,14 @@ public abstract class Application
     }
 
     protected void RequestExit() => _window?.Close();
+
+    protected bool VSync
+    {
+        get => _window!.VSync;
+        set => _window!.VSync = value;
+    }
+
+    protected void SetWindowTitle(string title) => _window!.Title = title;
 
     protected virtual void OnInitialize(Renderer renderer, IInputContext input) { }
     protected virtual void OnUpdate(float deltaTime) { }
@@ -105,6 +113,7 @@ public abstract class Application
             }
 
             renderer.Resize(size.X, size.Y);
+            renderer.BeginFrame();
             OnRender(renderer, (float)(accumulator / FixedStep));
         }
 

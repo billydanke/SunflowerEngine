@@ -57,6 +57,8 @@ internal sealed class ShaderProgram : IDisposable
 
     public void SetVector(int location, Vector3 value) => _gl.Uniform3(location, value.X, value.Y, value.Z);
 
+    public void SetBoolean(int location, bool value) => _gl.Uniform1(location, value ? 1 : 0);
+
     public void Dispose()
     {
         if (_handle != 0)
