@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Sunflower.Engine/Sunflower.Engine.csproj" />
+  <Project Path="Sunflower.Sandbox/Sunflower.Sandbox.csproj" />
+</Solution>
