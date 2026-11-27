@@ -76,7 +76,7 @@ internal sealed class PlanetSandbox(int? systemSeed = null) : Application
         }
         else
         {
-            _overview!.Orbit(orbit);
+            _overview!.Update(deltaTime, orbit);
         }
     }
 
@@ -111,7 +111,8 @@ internal sealed class PlanetSandbox(int? systemSeed = null) : Application
         }
         else
         {
-            _overview!.Render(renderer, ClientSize.X, pick);
+            var framebuffer = View.FramebufferSize;
+            _overview!.Render(renderer, ClientSize.X, framebuffer.X, framebuffer.Y, pick);
 
             OrbitingPlanet? selected = null;
             if (_overlay!.Begin("Solar System", system: true))
@@ -228,7 +229,7 @@ internal sealed class PlanetSandbox(int? systemSeed = null) : Application
                 _planet.ResetCamera();
                 break;
             case Key.R:
-                _overview!.ResetCamera();
+                _overview!.FrameSystem();
                 break;
             case Key.F:
                 _planet?.FocusMarker();

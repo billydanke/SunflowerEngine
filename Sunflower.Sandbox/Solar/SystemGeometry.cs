@@ -1,17 +1,15 @@
 using System.Numerics;
 using Sunflower.Engine.Graphics;
-using Sunflower.Sandbox.Planet;
 
 namespace Sunflower.Sandbox.Solar;
 
 internal static class SystemGeometry
 {
-    public static Mesh CreateSphere(Renderer renderer, PlanetSettings? settings = null)
+    public static Mesh CreateSphere(Renderer renderer)
     {
         const int sides = 32;
         const int bands = 16;
         const int stride = sides + 1;
-        var surface = settings is PlanetSettings terrain ? new PlanetSurface(terrain) : null;
         var vertices = new Vertex[(bands + 1) * stride];
         for (int band = 0; band <= bands; band++)
         {
@@ -20,16 +18,7 @@ internal static class SystemGeometry
             {
                 var (z, x) = MathF.SinCos(side % sides * MathF.Tau / sides);
                 var radial = new Vector3(horizontal * x, y, horizontal * z);
-                if (surface is null)
-                {
-                    vertices[band * stride + side] = new Vertex(radial, radial);
-                }
-                else
-                {
-                    Vertex vertex = surface.Sample(radial);
-                    vertices[band * stride + side] = new Vertex(
-                        vertex.Position / PlanetSurface.Radius, vertex.Normal, vertex.Color);
-                }
+                vertices[band * stride + side] = new Vertex(radial, radial);
             }
         }
 

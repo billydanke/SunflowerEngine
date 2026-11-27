@@ -48,7 +48,9 @@ dotnet run --project Sunflower.Sandbox -- --system 31415
 
 Each system seed generates a star and 3–8 planets, including their terrain, atmospheres, orbit distances, and starting angles. Enter a seed and choose **Generate System**, or choose **Randomize** to generate a new layout.
 
-Select a planet in the viewport or the sidebar, then choose **Edit Planet**. The **Back to System** button and `Esc` return to the overview. Each planet keeps its edits and marker for the current session. Right-drag or use `WASD` to orbit the overview, scroll to zoom, and press `R` to reset the view.
+Select a planet in the viewport or sidebar to center the camera on it. Right-drag or use `WASD` to orbit above, below, and around its orbital plane. Scroll to zoom, or use **Frame System** or `R` to bring the whole system into view. Enabled atmospheres appear around the planets and use the star's light.
+
+Choose **Edit Planet** to open the surface editor. The **Back to System** button and `Esc` return to the overview. Each planet keeps its edits and marker for the current session.
 
 ## 1440p benchmark
 

@@ -8,30 +8,31 @@ internal sealed class PlanetTerrain
     private const int ChunksPerEdge = 8;
     private const int CellsPerChunk = 32;
     private const int CellsPerFace = ChunksPerEdge * CellsPerChunk;
+    private static readonly (Vector3 Normal, Vector3 Right)[] Faces =
+    [
+        (Vector3.UnitX, -Vector3.UnitZ), (-Vector3.UnitX, Vector3.UnitZ),
+        (Vector3.UnitY, Vector3.UnitX), (-Vector3.UnitY, Vector3.UnitX),
+        (Vector3.UnitZ, Vector3.UnitX), (-Vector3.UnitZ, -Vector3.UnitX)
+    ];
 
     public PlanetTerrain(PlanetSettings settings, CancellationToken cancellationToken = default)
     {
-        (Vector3 Normal, Vector3 Right)[] faces =
-        [
-            (Vector3.UnitX, -Vector3.UnitZ), (-Vector3.UnitX, Vector3.UnitZ),
-            (Vector3.UnitY, Vector3.UnitX), (-Vector3.UnitY, Vector3.UnitX),
-            (Vector3.UnitZ, Vector3.UnitX), (-Vector3.UnitZ, -Vector3.UnitX)
-        ];
-
         var surface = new PlanetSurface(settings);
         Settings = settings;
         MaximumRadius = surface.MaximumRadius;
-        uint[] indices = CreateIndices();
-        var chunks = new List<TerrainChunk>(faces.Length * ChunksPerEdge * ChunksPerEdge);
-        foreach (var (normal, right) in faces)
+        uint[] indices = CreateIndices(CellsPerChunk);
+        var chunks = new List<TerrainChunk>(Faces.Length * ChunksPerEdge * ChunksPerEdge);
+        foreach (var face in Faces)
         {
-            Vector3 up = Vector3.Cross(normal, right);
             for (int row = 0; row < ChunksPerEdge; row++)
             {
                 for (int column = 0; column < ChunksPerEdge; column++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    chunks.Add(new TerrainChunk(CreateVertices(surface, normal, right, up, column, row), indices));
+                    const int stride = CellsPerChunk + 1;
+                    var vertices = new Vertex[stride * stride];
+                    FillVertices(vertices, surface, face, CellsPerChunk, CellsPerFace, column, row);
+                    chunks.Add(new TerrainChunk(vertices, indices));
                 }
             }
         }
@@ -44,6 +45,29 @@ internal sealed class PlanetTerrain
     public PlanetSettings Settings { get; }
     public float MaximumRadius { get; }
     public int TriangleCount { get; }
+
+    public static (Vertex[] Vertices, uint[] Indices) CreatePreview(PlanetSettings settings)
+    {
+        const int cells = 40;
+        const int verticesPerFace = (cells + 1) * (cells + 1);
+        var surface = new PlanetSurface(settings);
+        var vertices = new Vertex[Faces.Length * verticesPerFace];
+        uint[] faceIndices = CreateIndices(cells);
+        var indices = new uint[Faces.Length * faceIndices.Length];
+        for (int face = 0; face < Faces.Length; face++)
+        {
+            int vertexStart = face * verticesPerFace;
+            FillVertices(vertices.AsSpan(vertexStart, verticesPerFace), surface, Faces[face],
+                cells, cells, scale: 1f / PlanetSurface.Radius);
+            int indexStart = face * faceIndices.Length;
+            for (int i = 0; i < faceIndices.Length; i++)
+            {
+                indices[indexStart + i] = (uint)vertexStart + faceIndices[i];
+            }
+        }
+
+        return (vertices, indices);
+    }
 
     public bool TryPick(Vector3 origin, Vector3 direction, out SurfaceHit hit)
     {
@@ -70,33 +94,34 @@ internal sealed class PlanetTerrain
         throw new InvalidOperationException("A radial ray missed the planet mesh.");
     }
 
-    private static Vertex[] CreateVertices(PlanetSurface surface, Vector3 normal, Vector3 right, Vector3 up, int column, int row)
+    private static void FillVertices(Span<Vertex> vertices, PlanetSurface surface, (Vector3 Normal, Vector3 Right) face,
+        int chunkCells, int faceCells, int column = 0, int row = 0, float scale = 1)
     {
-        const int stride = CellsPerChunk + 1;
-        var vertices = new Vertex[stride * stride];
+        var (normal, right) = face;
+        Vector3 up = Vector3.Cross(normal, right);
+        int stride = chunkCells + 1;
         for (int y = 0; y < stride; y++)
         {
-            int v = 2 * (row * CellsPerChunk + y) - CellsPerFace;
+            int v = 2 * (row * chunkCells + y) - faceCells;
             for (int x = 0; x < stride; x++)
             {
-                int u = 2 * (column * CellsPerChunk + x) - CellsPerFace;
+                int u = 2 * (column * chunkCells + x) - faceCells;
                 // Shared edges use identical integer cube coordinates on both faces.
-                Vector3 cubePoint = normal * CellsPerFace + right * u + up * v;
-                vertices[y * stride + x] = surface.Sample(Vector3.Normalize(cubePoint));
+                Vector3 cubePoint = normal * faceCells + right * u + up * v;
+                Vertex sample = surface.Sample(Vector3.Normalize(cubePoint));
+                vertices[y * stride + x] = new Vertex(sample.Position * scale, sample.Normal, sample.Color);
             }
         }
-
-        return vertices;
     }
 
-    private static uint[] CreateIndices()
+    private static uint[] CreateIndices(int cells)
     {
-        const int stride = CellsPerChunk + 1;
-        var indices = new uint[CellsPerChunk * CellsPerChunk * 6];
+        uint stride = (uint)(cells + 1);
+        var indices = new uint[cells * cells * 6];
         int index = 0;
-        for (uint y = 0; y < CellsPerChunk; y++)
+        for (uint y = 0; y < cells; y++)
         {
-            for (uint x = 0; x < CellsPerChunk; x++)
+            for (uint x = 0; x < cells; x++)
             {
                 uint lowerLeft = y * stride + x;
                 indices[index++] = lowerLeft;

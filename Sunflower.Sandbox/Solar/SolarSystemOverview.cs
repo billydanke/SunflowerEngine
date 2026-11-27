@@ -5,7 +5,7 @@ using Sunflower.Sandbox.Planet;
 
 namespace Sunflower.Sandbox.Solar;
 
-internal sealed class SolarSystemOverview(int seed) : IDisposable
+internal sealed class SolarSystemOverview : IDisposable
 {
     private static readonly Vector3 Background = new(0.035f, 0.054f, 0.085f);
     private static readonly Vector3 RingColor = new(0.26f, 0.37f, 0.52f);
@@ -13,30 +13,47 @@ internal sealed class SolarSystemOverview(int seed) : IDisposable
     private static readonly Vector3 StarColor = new(1f, 0.72f, 0.26f);
     private static readonly Vector3 PreviewBrightness = new(1.38f);
 
-    private SolarSystemLayout _layout = SolarSystemLayout.Generate(seed);
-    private int _draftSeed = seed;
+    private readonly SolarCamera _camera;
+    private SolarSystemLayout _layout;
+    private int _draftSeed;
     private int _selectedIndex;
+    private bool _framingSystem = true;
     private readonly Dictionary<int, (PlanetSettings Settings, Mesh Mesh)> _previews = [];
     private Mesh? _star;
     private Mesh? _ring;
     private Mesh? _selectionRing;
-    private float _yaw = 0.28f;
-    private float _pitch = 1.03f;
-    private float _zoom = 1;
+    private SystemAtmospheres? _atmospheres;
 
-    public void Orbit(Vector2 delta)
+    public SolarSystemOverview(int seed)
     {
-        _yaw = MathF.IEEERemainder(_yaw + delta.X, MathF.Tau);
-        _pitch = Math.Clamp(_pitch - delta.Y, 0.40f, 1.48f);
+        _layout = SolarSystemLayout.Generate(seed);
+        _draftSeed = seed;
+        _camera = new SolarCamera(_layout.Extent);
     }
 
-    public void Zoom(float steps) => _zoom = Math.Clamp(_zoom * MathF.Pow(0.87f, steps), 0.48f, 2f);
+    public void Update(float deltaTime, Vector2 orbit) => _camera.Update(deltaTime, orbit);
 
-    public void ResetCamera()
+    public void Zoom(float steps)
     {
-        _yaw = 0.28f;
-        _pitch = 1.03f;
-        _zoom = 1f;
+        if (_framingSystem && steps > 0)
+        {
+            SelectPlanet(_selectedIndex);
+        }
+
+        _camera.Zoom(steps, _layout.Planets[_selectedIndex].PreviewRadius);
+    }
+
+    public void FrameSystem()
+    {
+        _framingSystem = true;
+        _camera.FrameSystem(_layout.Extent);
+    }
+
+    private void SelectPlanet(int index)
+    {
+        _selectedIndex = index;
+        _framingSystem = false;
+        _camera.Focus(_layout.Planets[index].Position);
     }
 
     public OrbitingPlanet? DrawPanel()
@@ -64,77 +81,98 @@ internal sealed class SolarSystemOverview(int seed) : IDisposable
             OrbitingPlanet planet = _layout.Planets[i];
             if (ImGui.Selectable($"{planet.Name}  |  Orbit {planet.OrbitRadius:F1}", i == _selectedIndex))
             {
-                _selectedIndex = i;
+                SelectPlanet(i);
             }
         }
 
         ImGui.Separator();
-        return ImGui.Button("Edit Planet") ? _layout.Planets[_selectedIndex] : null;
+        bool edit = ImGui.Button("Edit Planet");
+        ImGui.SameLine();
+        if (ImGui.Button("Frame System"))
+        {
+            FrameSystem();
+        }
+
+        return edit ? _layout.Planets[_selectedIndex] : null;
     }
 
-    public void Render(Renderer renderer, int clientWidth, Vector2? pick)
+    public void Render(Renderer renderer, int clientWidth, int width, int height, Vector2? pick)
     {
         _star ??= SystemGeometry.CreateSphere(renderer);
         _ring ??= SystemGeometry.CreateOrbitRing(renderer);
         _selectionRing ??= SystemGeometry.CreateOrbitRing(renderer, innerRadius: 0.86f);
 
-        var (sinYaw, cosYaw) = MathF.SinCos(_yaw);
-        var (sinPitch, cosPitch) = MathF.SinCos(_pitch);
-        var outward = new Vector3(sinYaw * cosPitch, sinPitch, cosYaw * cosPitch);
-        float distance = _layout.Extent * 3;
-        Matrix4x4 view = Matrix4x4.CreateLookAt(outward * distance, Vector3.Zero, Vector3.UnitY);
-
         float sidebarFraction = Math.Min(0.6f, (EditorOverlay.SystemPanelWidth(clientWidth) + 32f) / Math.Max(clientWidth, 1));
-        float aspect = renderer.AspectRatio;
-        float visibleAspect = aspect * (1 - sidebarFraction);
-        float halfHeight = _layout.Extent * 1.06f * _zoom / Math.Min(1, visibleAspect);
-        float halfWidth = halfHeight * aspect;
-        float unitsPerPixel = 2 * halfWidth / Math.Max(clientWidth, 1);
-        Matrix4x4 projection = Matrix4x4.CreateOrthographic(2 * halfWidth, 2 * halfHeight, 1, distance * 2) *
-            Matrix4x4.CreateTranslation(sidebarFraction, 0, 0);
-        Matrix4x4 viewProjection = view * projection;
+        SolarView view = _camera.CreateView(renderer.AspectRatio, clientWidth, sidebarFraction);
 
-        if (pick is Vector2 ndc && Matrix4x4.Invert(viewProjection, out var inverse))
+        if (pick is Vector2 ndc)
         {
-            Vector3 origin = Vector3.Transform(new Vector3(ndc, 0), inverse);
-            PickPlanet(origin, -outward, unitsPerPixel);
+            Vector3 origin = Vector3.Transform(new Vector3(ndc, 0), view.InverseViewProjection);
+            PickPlanet(origin, view);
+        }
+
+        bool showAtmospheres = _layout.Planets.Any(static planet => planet.Definition.Atmosphere.IsVisible);
+        if (showAtmospheres)
+        {
+            _atmospheres ??= new SystemAtmospheres(renderer);
+            _atmospheres.BeginScene(renderer, width, height);
         }
 
         renderer.Clear(Background);
-        renderer.Draw(_star, Matrix4x4.CreateScale(SolarSystemLayout.StarRadius), viewProjection, StarColor, outward);
+        renderer.Draw(_star, Matrix4x4.CreateScale(SolarSystemLayout.StarRadius),
+            view.ViewProjection, StarColor, view.Outward);
+        float focusedPixels = _layout.Planets[_selectedIndex].PreviewRadius / view.UnitsPerPixel;
+        float guideOpacity = Math.Clamp((60f - focusedPixels) / 38f, 0, 1);
         for (int i = 0; i < _layout.Planets.Count; i++)
         {
             OrbitingPlanet planet = _layout.Planets[i];
             bool selected = i == _selectedIndex;
-            float radius = DisplayRadius(planet, unitsPerPixel);
+            float radius = view.DisplayRadius(planet.PreviewRadius);
             Matrix4x4 world = Matrix4x4.CreateScale(radius) * Matrix4x4.CreateTranslation(planet.Position);
-            Vector3 light = Vector3.Normalize(Vector3.Normalize(-planet.Position) + outward * 0.72f);
-            renderer.Draw(Preview(renderer, planet), world, viewProjection, PreviewBrightness, light);
-            renderer.Draw(_ring, Matrix4x4.CreateScale(planet.OrbitRadius), viewProjection,
-                selected ? SelectedColor : RingColor, Vector3.UnitY);
+            Vector3 light = Vector3.Normalize(Vector3.Normalize(-planet.Position) + view.Outward * 0.72f);
+            renderer.Draw(Preview(renderer, planet), world, view.ViewProjection, PreviewBrightness, light);
+
+            // Orbit guides are useful at system scale and would otherwise obscure a close-up.
+            if (guideOpacity <= 0)
+            {
+                continue;
+            }
+
+            Vector3 guideColor = Vector3.Lerp(Background, selected ? SelectedColor : RingColor, guideOpacity);
+            renderer.Draw(_ring, Matrix4x4.CreateScale(planet.OrbitRadius), view.ViewProjection,
+                guideColor, Vector3.UnitY);
             if (selected)
             {
                 Matrix4x4 target = Matrix4x4.CreateScale(radius * 1.6f) * Matrix4x4.CreateTranslation(planet.Position);
-                renderer.Draw(_selectionRing, target, viewProjection, SelectedColor, Vector3.UnitY);
+                renderer.Draw(_selectionRing, target, view.ViewProjection, guideColor, Vector3.UnitY);
             }
+        }
+
+        if (showAtmospheres)
+        {
+            _atmospheres!.Composite(renderer, view, _layout.Planets);
         }
     }
 
-    private static float DisplayRadius(OrbitingPlanet planet, float unitsPerPixel) =>
-        Math.Max(planet.PreviewRadius, 5.8f * unitsPerPixel);
-
-    private void PickPlanet(Vector3 origin, Vector3 direction, float unitsPerPixel)
+    private void PickPlanet(Vector3 origin, SolarView view)
     {
+        Vector3 direction = -view.Outward;
         float nearest = RayDistance(origin, direction, Vector3.Zero, SolarSystemLayout.StarRadius);
+        int selected = -1;
         for (int i = 0; i < _layout.Planets.Count; i++)
         {
             OrbitingPlanet planet = _layout.Planets[i];
-            float hit = RayDistance(origin, direction, planet.Position, DisplayRadius(planet, unitsPerPixel) * 1.10f);
+            float hit = RayDistance(origin, direction, planet.Position, view.DisplayRadius(planet.PreviewRadius) * 1.10f);
             if (hit < nearest)
             {
-                _selectedIndex = i;
+                selected = i;
                 nearest = hit;
             }
+        }
+
+        if (selected >= 0)
+        {
+            SelectPlanet(selected);
         }
     }
 
@@ -159,7 +197,8 @@ internal sealed class SolarSystemOverview(int seed) : IDisposable
             return preview.Mesh;
         }
 
-        Mesh mesh = SystemGeometry.CreateSphere(renderer, planet.Definition.Terrain);
+        var (vertices, indices) = PlanetTerrain.CreatePreview(planet.Definition.Terrain);
+        Mesh mesh = renderer.CreateMesh(vertices, indices);
         preview.Mesh?.Dispose();
         _previews[planet.Number] = (planet.Definition.Terrain, mesh);
         return mesh;
@@ -170,7 +209,8 @@ internal sealed class SolarSystemOverview(int seed) : IDisposable
         DisposePreviews();
         _layout = SolarSystemLayout.Generate(_draftSeed);
         _selectedIndex = 0;
-        ResetCamera();
+        _framingSystem = true;
+        _camera.FrameSystem(_layout.Extent, immediately: true);
     }
 
     private void DisposePreviews()
@@ -188,5 +228,6 @@ internal sealed class SolarSystemOverview(int seed) : IDisposable
         _selectionRing?.Dispose();
         _ring?.Dispose();
         _star?.Dispose();
+        _atmospheres?.Dispose();
     }
 }

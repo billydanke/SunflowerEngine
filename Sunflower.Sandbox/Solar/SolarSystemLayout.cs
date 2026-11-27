@@ -14,6 +14,7 @@ internal sealed record OrbitingPlanet(int Number, float OrbitRadius, float Start
 internal sealed class SolarSystemLayout(int seed, IReadOnlyList<OrbitingPlanet> planets)
 {
     public const float StarRadius = 8.5f;
+    public const int MaximumPlanets = 8;
 
     public int Seed { get; } = seed;
     public IReadOnlyList<OrbitingPlanet> Planets { get; } = planets;
@@ -22,7 +23,7 @@ internal sealed class SolarSystemLayout(int seed, IReadOnlyList<OrbitingPlanet> 
     public static SolarSystemLayout Generate(int seed)
     {
         var random = new Random(seed);
-        var bodies = new OrbitingPlanet[random.Next(3, 9)];
+        var bodies = new OrbitingPlanet[random.Next(3, MaximumPlanets + 1)];
         float orbit = 25f + 8f * random.NextSingle();
         for (int i = 0; i < bodies.Length; i++)
         {
