@@ -45,6 +45,8 @@ public sealed class Mesh : IDisposable
             gl.EnableVertexAttribArray(0);
             gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, (uint)sizeof(Vertex), (void*)sizeof(Vector3));
             gl.EnableVertexAttribArray(1);
+            gl.VertexAttribPointer(2, 3, VertexAttribPointerType.Float, false, (uint)sizeof(Vertex), (void*)(2 * sizeof(Vector3)));
+            gl.EnableVertexAttribArray(2);
             gl.BindVertexArray(0);
             gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
         }

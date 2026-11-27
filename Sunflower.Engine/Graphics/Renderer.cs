@@ -10,6 +10,7 @@ public sealed class Renderer : IDisposable
 
         layout(location = 0) in vec3 aPosition;
         layout(location = 1) in vec3 aNormal;
+        layout(location = 2) in vec3 aColor;
 
         uniform mat4 uWorld;
         uniform mat4 uViewProjection;
@@ -20,11 +21,13 @@ public sealed class Renderer : IDisposable
         };
 
         out vec3 vNormal;
+        out vec3 vColor;
 
         void main()
         {
             mat4 world = uInstanced ? transforms[gl_InstanceID] : uWorld;
             vNormal = transpose(inverse(mat3(world))) * aNormal;
+            vColor = aColor;
             gl_Position = uViewProjection * world * vec4(aPosition, 1.0);
         }
         """;
@@ -33,6 +36,7 @@ public sealed class Renderer : IDisposable
         #version 460 core
 
         in vec3 vNormal;
+        in vec3 vColor;
         uniform vec3 uColor;
         uniform vec3 uDirectionToLight;
         out vec4 fragColor;
@@ -40,7 +44,7 @@ public sealed class Renderer : IDisposable
         void main()
         {
             float diffuse = max(dot(normalize(vNormal), normalize(uDirectionToLight)), 0.0);
-            fragColor = vec4(uColor * (0.25 + 0.75 * diffuse), 1.0);
+            fragColor = vec4(uColor * vColor * (0.25 + 0.75 * diffuse), 1.0);
         }
         """;
 

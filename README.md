@@ -15,6 +15,25 @@ Open `SunflowerEngine.slnx` and run `Sunflower.Sandbox` with .NET 10 and an Open
 
 The window title shows the current scene, draw calls, average frame time, and latest completed GPU measurement.
 
+## Planet sandbox
+
+Select the **Planet** launch profile in Visual Studio or run:
+
+```powershell
+dotnet run --project Sunflower.Sandbox -- --planet
+```
+
+The camera starts in orbit over a snowy summit. Scroll in to follow the same point down toward the surface. Left-click the terrain to place a marker, and press `F` to center the camera on it before zooming back out.
+
+| Key or gesture | Action |
+| --- | --- |
+| Right-drag or `WASD` | Orbit around the planet |
+| Scroll | Zoom between orbit and the surface |
+| Left-click | Place or move the terrain marker |
+| `F` | Center the camera on the marker |
+| `R` | Reset the camera to the starting view |
+| `Esc` | Exit |
+
 ## 1440p benchmark
 
 From the solution directory, run:

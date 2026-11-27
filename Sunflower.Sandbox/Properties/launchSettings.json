@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Sunflower.Sandbox": {
+      "commandName": "Project"
+    },
+    "Planet": {
+      "commandName": "Project",
+      "commandLineArgs": "--planet"
+    }
+  }
+}

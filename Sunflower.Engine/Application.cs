@@ -67,6 +67,8 @@ public abstract class Application
 
     protected void SetWindowTitle(string title) => _window!.Title = title;
 
+    protected Vector2D<int> ClientSize => _window!.Size;
+
     protected virtual void OnInitialize(Renderer renderer, IInputContext input) { }
     protected virtual void OnUpdate(float deltaTime) { }
     protected virtual void OnFixedUpdate(float fixedDeltaTime) { }

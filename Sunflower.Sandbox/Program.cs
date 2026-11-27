@@ -1,4 +1,5 @@
 using Sunflower.Sandbox;
+using Sunflower.Sandbox.Planet;
 
 try
 {
@@ -15,13 +16,17 @@ try
             }
         }
     }
+    else if (args is ["--planet"])
+    {
+        new PlanetSandbox().Run("Sunflower Sandbox | Planet");
+    }
     else if (args.Length == 0)
     {
         new CubeSandbox().Run("Sunflower Sandbox");
     }
     else
     {
-        Console.Error.WriteLine("Usage: Sunflower.Sandbox [--benchmark]");
+        Console.Error.WriteLine("Usage: Sunflower.Sandbox [--planet | --benchmark]");
         return 2;
     }
     return 0;
