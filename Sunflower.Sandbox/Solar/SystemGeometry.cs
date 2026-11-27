@@ -5,42 +5,6 @@ namespace Sunflower.Sandbox.Solar;
 
 internal static class SystemGeometry
 {
-    public static Mesh CreateSphere(Renderer renderer)
-    {
-        const int sides = 32;
-        const int bands = 16;
-        const int stride = sides + 1;
-        var vertices = new Vertex[(bands + 1) * stride];
-        for (int band = 0; band <= bands; band++)
-        {
-            var (y, horizontal) = MathF.SinCos(-MathF.PI / 2 + band * MathF.PI / bands);
-            for (int side = 0; side <= sides; side++)
-            {
-                var (z, x) = MathF.SinCos(side % sides * MathF.Tau / sides);
-                var radial = new Vector3(horizontal * x, y, horizontal * z);
-                vertices[band * stride + side] = new Vertex(radial, radial);
-            }
-        }
-
-        var indices = new uint[bands * sides * 6];
-        int index = 0;
-        for (uint band = 0; band < bands; band++)
-        {
-            for (uint side = 0; side < sides; side++)
-            {
-                uint lower = band * stride + side;
-                indices[index++] = lower;
-                indices[index++] = lower + stride;
-                indices[index++] = lower + stride + 1;
-                indices[index++] = lower;
-                indices[index++] = lower + stride + 1;
-                indices[index++] = lower + 1;
-            }
-        }
-
-        return renderer.CreateMesh(vertices, indices);
-    }
-
     public static Mesh CreateOrbitRing(Renderer renderer, float innerRadius = 0.988f)
     {
         const int segments = 192;

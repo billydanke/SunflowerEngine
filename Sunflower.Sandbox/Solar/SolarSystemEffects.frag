@@ -6,6 +6,7 @@ layout(binding = 1) uniform sampler2D uSceneDepth;
 uniform mat4 uInverseViewProjection;
 uniform vec3 uRay;
 uniform float uDepthSpan;
+uniform float uStarRadius;
 uniform float uBodyCount;
 uniform vec3 uCenters[8];
 uniform vec3 uLayers[8]; // surface radius, atmosphere thickness, density
@@ -13,11 +14,38 @@ uniform vec3 uLayers[8]; // surface radius, atmosphere thickness, density
 in vec2 vUv;
 out vec4 fragColor;
 
+vec3 compositeStar(vec3 color, vec3 origin, inout float sceneDistance)
+{
+    float centerDistance = dot(-origin, uRay);
+    vec3 lateral = origin + centerDistance * uRay;
+    float radius = length(lateral) / uStarRadius;
+    if (radius <= 1.0)
+    {
+        float facing = sqrt(max(1.0 - radius * radius, 0.0));
+        float surfaceDistance = centerDistance - uStarRadius * facing;
+        if (surfaceDistance < sceneDistance)
+        {
+            sceneDistance = surfaceDistance;
+            return mix(vec3(1.0, 0.53, 0.16), vec3(1.0, 0.98, 0.83), smoothstep(0.0, 1.0, facing));
+        }
+    }
+    else if (radius < 3.5 && centerDistance < sceneDistance)
+    {
+        float altitude = radius - 1.0;
+        float halo = 0.48 * exp(-6.0 * altitude) + 0.29 * exp(-2.25 * altitude);
+        halo *= 1.0 - smoothstep(2.4, 3.5, radius);
+        return color + halo * vec3(1.0, 0.63, 0.28);
+    }
+
+    return color;
+}
+
 void main()
 {
     vec3 color = texture(uSceneColor, vUv).rgb;
     float sceneDistance = texture(uSceneDepth, vUv).r * uDepthSpan;
     vec3 origin = (uInverseViewProjection * vec4(vUv * 2.0 - 1.0, 0.0, 1.0)).xyz;
+    color = compositeStar(color, origin, sceneDistance);
 
     for (int i = 0; i < int(uBodyCount); ++i)
     {

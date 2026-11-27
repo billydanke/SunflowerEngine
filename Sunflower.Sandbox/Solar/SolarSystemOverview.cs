@@ -10,7 +10,6 @@ internal sealed class SolarSystemOverview : IDisposable
     private static readonly Vector3 Background = new(0.035f, 0.054f, 0.085f);
     private static readonly Vector3 RingColor = new(0.26f, 0.37f, 0.52f);
     private static readonly Vector3 SelectedColor = new(0.37f, 0.83f, 0.98f);
-    private static readonly Vector3 StarColor = new(1f, 0.72f, 0.26f);
     private static readonly Vector3 PreviewBrightness = new(1.38f);
 
     private readonly SolarCamera _camera;
@@ -19,10 +18,9 @@ internal sealed class SolarSystemOverview : IDisposable
     private int _selectedIndex;
     private bool _framingSystem = true;
     private readonly Dictionary<int, (PlanetSettings Settings, Mesh Mesh)> _previews = [];
-    private Mesh? _star;
     private Mesh? _ring;
     private Mesh? _selectionRing;
-    private SystemAtmospheres? _atmospheres;
+    private SolarSystemEffects? _effects;
 
     public SolarSystemOverview(int seed)
     {
@@ -98,7 +96,6 @@ internal sealed class SolarSystemOverview : IDisposable
 
     public void Render(Renderer renderer, int clientWidth, int width, int height, Vector2? pick)
     {
-        _star ??= SystemGeometry.CreateSphere(renderer);
         _ring ??= SystemGeometry.CreateOrbitRing(renderer);
         _selectionRing ??= SystemGeometry.CreateOrbitRing(renderer, innerRadius: 0.86f);
 
@@ -111,16 +108,10 @@ internal sealed class SolarSystemOverview : IDisposable
             PickPlanet(origin, view);
         }
 
-        bool showAtmospheres = _layout.Planets.Any(static planet => planet.Definition.Atmosphere.IsVisible);
-        if (showAtmospheres)
-        {
-            _atmospheres ??= new SystemAtmospheres(renderer);
-            _atmospheres.BeginScene(renderer, width, height);
-        }
+        _effects ??= new SolarSystemEffects(renderer);
+        _effects.BeginScene(renderer, width, height);
 
         renderer.Clear(Background);
-        renderer.Draw(_star, Matrix4x4.CreateScale(SolarSystemLayout.StarRadius),
-            view.ViewProjection, StarColor, view.Outward);
         float focusedPixels = _layout.Planets[_selectedIndex].PreviewRadius / view.UnitsPerPixel;
         float guideOpacity = Math.Clamp((60f - focusedPixels) / 38f, 0, 1);
         for (int i = 0; i < _layout.Planets.Count; i++)
@@ -148,10 +139,7 @@ internal sealed class SolarSystemOverview : IDisposable
             }
         }
 
-        if (showAtmospheres)
-        {
-            _atmospheres!.Composite(renderer, view, _layout.Planets);
-        }
+        _effects.Composite(renderer, view, _layout.Planets);
     }
 
     private void PickPlanet(Vector3 origin, SolarView view)
@@ -227,7 +215,6 @@ internal sealed class SolarSystemOverview : IDisposable
         DisposePreviews();
         _selectionRing?.Dispose();
         _ring?.Dispose();
-        _star?.Dispose();
-        _atmospheres?.Dispose();
+        _effects?.Dispose();
     }
 }

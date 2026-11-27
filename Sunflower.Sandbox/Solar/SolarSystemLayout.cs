@@ -38,9 +38,11 @@ internal sealed class SolarSystemLayout(int seed, IReadOnlyList<OrbitingPlanet> 
                 0.55f + 0.95f * random.NextSingle(),
                 0.55f + 0.95f * random.NextSingle(),
                 2.3f + 4.5f * random.NextSingle());
-            var atmosphere = new AtmosphereSettings(random.Next(5) != 0,
-                4.5f + 8f * random.NextSingle(),
-                0.45f + 0.95f * random.NextSingle());
+            // Reserve the former atmosphere toggle draw to keep existing seeded orbits.
+            _ = random.Next(5);
+            var atmosphere = new AtmosphereSettings(true,
+                7f + 5.5f * random.NextSingle(),
+                0.85f + 0.55f * random.NextSingle());
             bodies[i] = new OrbitingPlanet(i + 1, orbit, MathF.Tau * random.NextSingle(),
                 2.2f + 2.4f * random.NextSingle(), new PlanetDefinition(terrain, atmosphere));
         }

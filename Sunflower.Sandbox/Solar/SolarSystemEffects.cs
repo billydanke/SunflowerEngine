@@ -5,7 +5,7 @@ using Sunflower.Sandbox.Planet;
 
 namespace Sunflower.Sandbox.Solar;
 
-internal sealed class SystemAtmospheres : IDisposable
+internal sealed class SolarSystemEffects : IDisposable
 {
     private const string VertexSource = """
         #version 460 core
@@ -25,18 +25,19 @@ internal sealed class SystemAtmospheres : IDisposable
     private readonly int _inverseProjection;
     private readonly int _ray;
     private readonly int _depthSpan;
+    private readonly int _starRadius;
     private readonly int _count;
     private readonly int[] _centers = new int[SolarSystemLayout.MaximumPlanets];
     private readonly int[] _layers = new int[SolarSystemLayout.MaximumPlanets];
     private uint _vertexArray;
     private RenderTarget? _target;
 
-    public SystemAtmospheres(Renderer renderer)
+    public SolarSystemEffects(Renderer renderer)
     {
         _gl = renderer.OpenGL;
-        using var stream = typeof(SystemAtmospheres).Assembly.GetManifestResourceStream(
-            "Sunflower.Sandbox.Solar.SystemAtmosphere.frag") ??
-            throw new InvalidOperationException("The system atmosphere shader is missing.");
+        using var stream = typeof(SolarSystemEffects).Assembly.GetManifestResourceStream(
+            "Sunflower.Sandbox.Solar.SolarSystemEffects.frag") ??
+            throw new InvalidOperationException("The solar system effects shader is missing.");
         using var reader = new StreamReader(stream);
         _shader = renderer.CreateShaderProgram(VertexSource, reader.ReadToEnd());
 
@@ -45,6 +46,7 @@ internal sealed class SystemAtmospheres : IDisposable
             _inverseProjection = _shader.GetUniformLocation("uInverseViewProjection");
             _ray = _shader.GetUniformLocation("uRay");
             _depthSpan = _shader.GetUniformLocation("uDepthSpan");
+            _starRadius = _shader.GetUniformLocation("uStarRadius");
             _count = _shader.GetUniformLocation("uBodyCount");
             for (int i = 0; i < _centers.Length; i++)
             {
@@ -98,6 +100,7 @@ internal sealed class SystemAtmospheres : IDisposable
         _shader.SetMatrix(_inverseProjection, view.InverseViewProjection);
         _shader.SetVector(_ray, -view.Outward);
         _shader.SetFloat(_depthSpan, view.DepthSpan);
+        _shader.SetFloat(_starRadius, SolarSystemLayout.StarRadius);
         _shader.SetFloat(_count, count);
         for (int i = 0; i < count; i++)
         {
