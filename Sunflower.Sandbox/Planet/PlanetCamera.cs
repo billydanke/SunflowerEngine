@@ -26,7 +26,7 @@ internal sealed class PlanetCamera
     private const float MaximumDistance = 200f;
     private const float OrbitDistance = 140f;
     private const float SurfaceClearance = 0.50f;
-    private readonly PlanetTerrain _terrain;
+    private PlanetTerrain _terrain;
     private Vector3 _radial;
     private Vector3 _north;
     private Vector3 _target;
@@ -39,12 +39,19 @@ internal sealed class PlanetCamera
     }
 
     public float Distance { get; private set; }
+    public float Altitude { get; private set; }
+
+    public void SetTerrain(PlanetTerrain terrain)
+    {
+        _target = terrain.GetSurface(_radial).Position;
+        _terrain = terrain;
+    }
 
     public void Reset()
     {
         _radial = PlanetSurface.Landmark;
         _north = Vector3.Normalize(Vector3.UnitY - _radial * _radial.Y);
-        _target = _terrain.SurfacePoint(_radial);
+        _target = _terrain.GetSurface(_radial).Position;
         Distance = _desiredDistance = OrbitDistance;
     }
 
@@ -72,7 +79,7 @@ internal sealed class PlanetCamera
 
         // Carry the local up direction along with the camera across faces and poles.
         _north = Vector3.Normalize(Vector3.Cross(_radial, east));
-        _target = _terrain.SurfacePoint(_radial);
+        _target = _terrain.GetSurface(_radial).Position;
     }
 
     public void Focus(Vector3 point)
@@ -102,13 +109,15 @@ internal sealed class PlanetCamera
         Vector3 up = _north * cosine + _radial * sine;
 
         float radius = position.Length();
-        if (radius < PlanetSurface.MaximumRadius + SurfaceClearance)
+        float surfaceRadius = tilt == 0 ? _target.Length() : _terrain.GetSurface(position / radius).Position.Length();
+        float minimumRadius = surfaceRadius + SurfaceClearance;
+        if (radius < minimumRadius)
         {
-            Vector3 radial = position / radius;
-            float minimumRadius = _terrain.SurfacePoint(radial).Length() + SurfaceClearance;
-            position = radial * MathF.Max(radius, minimumRadius);
+            position *= minimumRadius / radius;
+            radius = minimumRadius;
         }
 
+        Altitude = radius - surfaceRadius;
         float near = Math.Clamp(Distance * 0.02f, 0.04f, 2f);
         return PlanetView.Create(position, _target, up, aspect, near);
     }

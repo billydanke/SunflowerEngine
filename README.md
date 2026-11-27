@@ -25,6 +25,8 @@ dotnet run --project Sunflower.Sandbox -- --planet
 
 The camera starts in orbit over a snowy summit. Scroll in to follow the same point down toward the surface. Left-click the terrain to place a marker, and press `F` to center the camera on it before zooming back out.
 
+The **Planet Editor** panel shows altitude, frame time, and terrain triangle count. Enter a seed and press Enter, or adjust mountain height, roughness, and the snow line. The current terrain stays visible while the new mesh builds. The camera and marker keep their surface coordinates when the replacement appears.
+
 | Key or gesture | Action |
 | --- | --- |
 | Right-drag or `WASD` | Orbit around the planet |

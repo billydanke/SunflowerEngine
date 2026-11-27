@@ -9,7 +9,7 @@ internal sealed class PlanetTerrain
     private const int CellsPerChunk = 32;
     private const int CellsPerFace = ChunksPerEdge * CellsPerChunk;
 
-    public PlanetTerrain()
+    public PlanetTerrain(PlanetSettings settings, CancellationToken cancellationToken = default)
     {
         (Vector3 Normal, Vector3 Right)[] faces =
         [
@@ -18,6 +18,9 @@ internal sealed class PlanetTerrain
             (Vector3.UnitZ, Vector3.UnitX), (-Vector3.UnitZ, -Vector3.UnitX)
         ];
 
+        var surface = new PlanetSurface(settings);
+        Settings = settings;
+        MaximumRadius = surface.MaximumRadius;
         uint[] indices = CreateIndices();
         var chunks = new List<TerrainChunk>(faces.Length * ChunksPerEdge * ChunksPerEdge);
         foreach (var (normal, right) in faces)
@@ -27,15 +30,20 @@ internal sealed class PlanetTerrain
             {
                 for (int column = 0; column < ChunksPerEdge; column++)
                 {
-                    chunks.Add(new TerrainChunk(CreateVertices(normal, right, up, column, row), indices));
+                    cancellationToken.ThrowIfCancellationRequested();
+                    chunks.Add(new TerrainChunk(CreateVertices(surface, normal, right, up, column, row), indices));
                 }
             }
         }
 
         Chunks = chunks;
+        TriangleCount = chunks.Count * (indices.Length / 3);
     }
 
     public IReadOnlyList<TerrainChunk> Chunks { get; }
+    public PlanetSettings Settings { get; }
+    public float MaximumRadius { get; }
+    public int TriangleCount { get; }
 
     public bool TryPick(Vector3 origin, Vector3 direction, out SurfaceHit hit)
     {
@@ -52,17 +60,17 @@ internal sealed class PlanetTerrain
         return float.IsFinite(nearest);
     }
 
-    public Vector3 SurfacePoint(Vector3 radial)
+    public SurfaceHit GetSurface(Vector3 radial)
     {
-        if (TryPick(radial * PlanetSurface.MaximumRadius, -radial, out var hit))
+        if (TryPick(radial * MaximumRadius, -radial, out var hit))
         {
-            return hit.Position;
+            return hit;
         }
 
         throw new InvalidOperationException("A radial ray missed the planet mesh.");
     }
 
-    private static Vertex[] CreateVertices(Vector3 normal, Vector3 right, Vector3 up, int column, int row)
+    private static Vertex[] CreateVertices(PlanetSurface surface, Vector3 normal, Vector3 right, Vector3 up, int column, int row)
     {
         const int stride = CellsPerChunk + 1;
         var vertices = new Vertex[stride * stride];
@@ -74,7 +82,7 @@ internal sealed class PlanetTerrain
                 int u = 2 * (column * CellsPerChunk + x) - CellsPerFace;
                 // Shared edges use identical integer cube coordinates on both faces.
                 Vector3 cubePoint = normal * CellsPerFace + right * u + up * v;
-                vertices[y * stride + x] = PlanetSurface.Sample(Vector3.Normalize(cubePoint));
+                vertices[y * stride + x] = surface.Sample(Vector3.Normalize(cubePoint));
             }
         }
 

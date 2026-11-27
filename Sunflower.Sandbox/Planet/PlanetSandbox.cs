@@ -10,14 +10,17 @@ internal sealed class PlanetSandbox : Application
     private static readonly Vector3 Background = new Vector3(0.025f, 0.045f, 0.085f);
     private static readonly Vector3 SunDirection = new Vector3(0.6f, 0.7f, 1);
 
-    private readonly List<Mesh> _terrainMeshes = [];
+    private List<Mesh> _terrainMeshes = [];
     private PlanetTerrain _terrain = null!;
     private PlanetCamera _camera = null!;
+    private PlanetTerrainBuild? _terrainBuild;
+    private PlanetEditorPanel? _editor;
     private IKeyboard? _keyboard;
     private IMouse? _mouse;
     private Mesh? _pinMesh;
     private SurfaceHit? _marker;
     private Vector2? _pendingPick;
+    private bool _orbitButtonDown;
     private bool _dragging;
     private Vector2 _lastMousePosition;
 
@@ -25,14 +28,12 @@ internal sealed class PlanetSandbox : Application
     {
         _keyboard = input.Keyboards.FirstOrDefault() ?? throw new InvalidOperationException("The sandbox requires a keyboard.");
         _mouse = input.Mice.FirstOrDefault() ?? throw new InvalidOperationException("The sandbox requires a mouse.");
-        _terrain = new PlanetTerrain();
+        _terrain = new PlanetTerrain(PlanetSettings.Default);
         _camera = new PlanetCamera(_terrain);
-        foreach (var chunk in _terrain.Chunks)
-        {
-            _terrainMeshes.Add(renderer.CreateMesh(chunk.Vertices, chunk.Indices));
-        }
-
+        _terrainMeshes = UploadTerrain(renderer, _terrain);
         _pinMesh = CubeGeometry.Create(renderer);
+        _terrainBuild = new PlanetTerrainBuild();
+        _editor = new PlanetEditorPanel(renderer.OpenGL, View, input);
         _keyboard.KeyDown += OnKeyDown;
         _mouse.MouseDown += OnMouseDown;
         _mouse.Scroll += OnScroll;
@@ -44,7 +45,8 @@ internal sealed class PlanetSandbox : Application
     protected override void OnUpdate(float deltaTime)
     {
         var mouse = _mouse!;
-        bool dragging = mouse.IsButtonPressed(MouseButton.Right);
+        _orbitButtonDown &= mouse.IsButtonPressed(MouseButton.Right);
+        bool dragging = _orbitButtonDown;
         if (dragging != _dragging)
         {
             mouse.Cursor.CursorMode = dragging ? CursorMode.Disabled : CursorMode.Normal;
@@ -52,7 +54,7 @@ internal sealed class PlanetSandbox : Application
             _dragging = dragging;
         }
 
-        var orbit = new Vector2(Axis(Key.D, Key.A), Axis(Key.W, Key.S)) * (deltaTime * 1.6f);
+        Vector2 orbit = _editor!.CapturesKeyboard ? Vector2.Zero : new Vector2(Axis(Key.D, Key.A), Axis(Key.W, Key.S)) * (deltaTime * 1.6f);
         if (_dragging)
         {
             Vector2 pointer = mouse.Position;
@@ -73,6 +75,12 @@ internal sealed class PlanetSandbox : Application
 
     protected override void OnRender(Renderer renderer, float interpolation)
     {
+        var terrainBuild = _terrainBuild!;
+        if (terrainBuild.Poll(_terrain.Settings) is PlanetTerrain replacement)
+        {
+            ReplaceTerrain(renderer, replacement);
+        }
+
         PlanetView view = _camera.CreateView(renderer.AspectRatio);
         PlaceMarker(view);
 
@@ -86,6 +94,63 @@ internal sealed class PlanetSandbox : Application
         {
             DrawMarker(renderer, view, marker);
         }
+
+        PlanetSettings requested = _editor!.Draw(terrainBuild.Requested, _terrain.Settings, terrainBuild.Error, _camera.Altitude, _terrain.TriangleCount);
+        terrainBuild.Request(requested);
+    }
+
+    private void ReplaceTerrain(Renderer renderer, PlanetTerrain replacement)
+    {
+        List<Mesh>? meshes = null;
+        SurfaceHit? marker;
+        try
+        {
+            marker = _marker is SurfaceHit previous ? replacement.GetSurface(Vector3.Normalize(previous.Position)) : null;
+            meshes = UploadTerrain(renderer, replacement);
+            _camera.SetTerrain(replacement);
+        }
+        catch (Exception exception)
+        {
+            if (meshes is not null)
+            {
+                DisposeMeshes(meshes);
+            }
+            _terrainBuild!.ReportError(exception);
+            return;
+        }
+
+        DisposeMeshes(_terrainMeshes);
+        _terrain = replacement;
+        _terrainMeshes = meshes;
+        _marker = marker;
+    }
+
+    private static List<Mesh> UploadTerrain(Renderer renderer, PlanetTerrain terrain)
+    {
+        var meshes = new List<Mesh>(terrain.Chunks.Count);
+        try
+        {
+            foreach (var chunk in terrain.Chunks)
+            {
+                meshes.Add(renderer.CreateMesh(chunk.Vertices, chunk.Indices));
+            }
+            renderer.CheckGraphicsErrors();
+            return meshes;
+        }
+        catch
+        {
+            DisposeMeshes(meshes);
+            throw;
+        }
+    }
+
+    private static void DisposeMeshes(List<Mesh> meshes)
+    {
+        foreach (var mesh in meshes)
+        {
+            mesh.Dispose();
+        }
+        meshes.Clear();
     }
 
     private void PlaceMarker(PlanetView view)
@@ -124,18 +189,39 @@ internal sealed class PlanetSandbox : Application
 
     private float Axis(Key positive, Key negative) => (_keyboard!.IsKeyPressed(positive) ? 1f : 0f) - (_keyboard.IsKeyPressed(negative) ? 1f : 0f);
 
-    private void OnScroll(IMouse mouse, ScrollWheel wheel) => _camera.Zoom(wheel.Y);
+    private void OnScroll(IMouse mouse, ScrollWheel wheel)
+    {
+        if (_dragging || !_editor!.CapturesMouse(mouse.Position))
+        {
+            _camera.Zoom(wheel.Y);
+        }
+    }
 
     private void OnMouseDown(IMouse mouse, MouseButton button)
     {
-        if (button == MouseButton.Left && !mouse.IsButtonPressed(MouseButton.Right))
+        Vector2 pointer = mouse.Position;
+        if (_editor!.CapturesMouse(pointer))
         {
-            _pendingPick = mouse.Position;
+            return;
+        }
+
+        if (button == MouseButton.Right)
+        {
+            _orbitButtonDown = true;
+        }
+        else if (button == MouseButton.Left && !_orbitButtonDown)
+        {
+            _pendingPick = pointer;
         }
     }
 
     private void OnKeyDown(IKeyboard keyboard, Key key, int scanCode)
     {
+        if (_editor!.CapturesKeyboard)
+        {
+            return;
+        }
+
         switch (key)
         {
             case Key.Escape:
@@ -163,11 +249,9 @@ internal sealed class PlanetSandbox : Application
             _mouse.Scroll -= OnScroll;
         }
 
+        _terrainBuild?.Dispose();
+        _editor?.Dispose();
         _pinMesh?.Dispose();
-        foreach (var mesh in _terrainMeshes)
-        {
-            mesh.Dispose();
-        }
-        _terrainMeshes.Clear();
+        DisposeMeshes(_terrainMeshes);
     }
 }

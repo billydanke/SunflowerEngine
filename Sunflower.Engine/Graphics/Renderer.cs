@@ -75,6 +75,9 @@ public sealed class Renderer : IDisposable
 
     public float AspectRatio => _height > 0 ? (float)_width / _height : 1f;
 
+    /// <summary>The renderer-owned API for integrations that render on the application thread.</summary>
+    public GL OpenGL => _gl;
+
     public int DrawCalls { get; private set; }
 
     public Mesh CreateMesh(ReadOnlySpan<Vertex> vertices, ReadOnlySpan<uint> indices) =>

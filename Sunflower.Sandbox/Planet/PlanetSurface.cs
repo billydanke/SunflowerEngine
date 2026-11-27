@@ -3,10 +3,9 @@ using Sunflower.Engine.Graphics;
 
 namespace Sunflower.Sandbox.Planet;
 
-internal static class PlanetSurface
+internal sealed class PlanetSurface(PlanetSettings settings)
 {
     public const float Radius = 64f;
-    public const float MaximumRadius = Radius + 8f;
     public static readonly Vector3 Landmark = Vector3.Normalize(new Vector3(0.14f, 0.28f, 1));
 
     private static readonly Vector3 Lowlands = new Vector3(0.14f, 0.36f, 0.31f);
@@ -14,7 +13,9 @@ internal static class PlanetSurface
     private static readonly Vector3 Rock = new Vector3(0.60f, 0.46f, 0.31f);
     private static readonly Vector3 Snow = new Vector3(0.91f, 0.93f, 0.88f);
 
-    public static Vertex Sample(Vector3 direction)
+    public float MaximumRadius => Radius + 1f + 7f * settings.MountainHeight + 0.65f * settings.Roughness;
+
+    public Vertex Sample(Vector3 direction)
     {
         float height = Height(direction);
 
@@ -30,18 +31,18 @@ internal static class PlanetSurface
 
         Vector3 color = Vector3.Lerp(Lowlands, Grass, SmoothStep(0.7f, 1.8f, height));
         color = Vector3.Lerp(color, Rock, SmoothStep(2f, 3.7f, height));
-        color = Vector3.Lerp(color, Snow, SmoothStep(3.8f, 5.3f, height));
+        color = Vector3.Lerp(color, Snow, SmoothStep(settings.SnowLine, settings.SnowLine + 1.5f, height));
 
         return new Vertex(direction * (Radius + height), normal, color);
     }
 
-    private static Vector3 Position(Vector3 direction)
+    private Vector3 Position(Vector3 direction)
     {
         direction = Vector3.Normalize(direction);
         return direction * (Radius + Height(direction));
     }
 
-    private static float Height(Vector3 direction)
+    private float Height(Vector3 direction)
     {
         float continent = Noise(direction * 2.7f);
         float hills = Noise(direction * 9f + new Vector3(7, 11, 19));
@@ -49,10 +50,11 @@ internal static class PlanetSurface
         float highlands = SmoothStep(0.35f, 0.72f, continent);
         float summit = MathF.Exp(-32f * Vector3.DistanceSquared(direction, Landmark));
 
-        return 0.20f + highlands * (0.65f + 2.35f * hills) + 0.65f * detail + 4f * summit;
+        float relief = highlands * (0.65f + 2.35f * hills) + 4f * summit;
+        return 0.20f + relief * settings.MountainHeight + 0.65f * detail * settings.Roughness;
     }
 
-    private static float Noise(Vector3 point)
+    private float Noise(Vector3 point)
     {
         int x = (int)MathF.Floor(point.X);
         int y = (int)MathF.Floor(point.Y);
@@ -66,11 +68,11 @@ internal static class PlanetSurface
         return float.Lerp(lower, upper, tz);
     }
 
-    private static float Hash(int x, int y, int z)
+    private float Hash(int x, int y, int z)
     {
         unchecked
         {
-            uint bits = (uint)x * 0x8DA6B343u ^ (uint)y * 0xD8163841u ^ (uint)z * 0xCB1AB31Fu;
+            uint bits = (uint)x * 0x8DA6B343u ^ (uint)y * 0xD8163841u ^ (uint)z * 0xCB1AB31Fu ^ (uint)settings.Seed * 0x9E3779B9u;
             bits ^= bits >> 16;
             bits *= 0x7FEB352Du;
             bits ^= bits >> 15;
