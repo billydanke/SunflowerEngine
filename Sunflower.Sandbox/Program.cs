@@ -1,3 +1,4 @@
+using System.Globalization;
 using Sunflower.Sandbox;
 using Sunflower.Sandbox.Planet;
 
@@ -20,13 +21,22 @@ try
     {
         new PlanetSandbox().Run("Sunflower Sandbox | Planet");
     }
+    else if (args is ["--system"])
+    {
+        new PlanetSandbox(Random.Shared.Next()).Run("Sunflower Sandbox | Solar System");
+    }
+    else if (args is ["--system", var seedText] &&
+        int.TryParse(seedText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seed))
+    {
+        new PlanetSandbox(seed).Run("Sunflower Sandbox | Solar System");
+    }
     else if (args.Length == 0)
     {
         new CubeSandbox().Run("Sunflower Sandbox");
     }
     else
     {
-        Console.Error.WriteLine("Usage: Sunflower.Sandbox [--planet | --benchmark]");
+        Console.Error.WriteLine("Usage: Sunflower.Sandbox [--planet | --system [seed] | --benchmark]");
         return 2;
     }
     return 0;

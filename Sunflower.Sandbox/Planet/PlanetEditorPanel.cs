@@ -1,82 +1,37 @@
-using System.Diagnostics;
-using System.Numerics;
 using ImGuiNET;
-using Silk.NET.Input;
-using Silk.NET.OpenGL;
-using Silk.NET.OpenGL.Extensions.ImGui;
-using Silk.NET.Windowing;
 
 namespace Sunflower.Sandbox.Planet;
 
-internal sealed class PlanetEditorPanel(GL gl, IView view, IInputContext input) : IDisposable
+internal static class PlanetEditorPanel
 {
-    private const float Margin = 16;
-    private const float MaximumWidth = 328;
-    private readonly ImGuiController _controller = new ImGuiController(gl, view, input, ConfigureIo);
-    private Vector2 _minimum;
-    private Vector2 _maximum;
-    private bool _activeItem;
-    private bool _captureKeyboard;
-    private long _previousFrame = Stopwatch.GetTimestamp();
-
-    public bool CapturesKeyboard => _captureKeyboard;
-
-    public bool CapturesMouse(Vector2 point) => _activeItem || (point.X >= _minimum.X && point.X < _maximum.X && point.Y >= _minimum.Y && point.Y < _maximum.Y);
-
-    public PlanetSettings Draw(PlanetSettings requested, PlanetSettings applied, string? error, float altitude, int triangles, ref AtmosphereSettings atmosphere)
+    public static void Draw(PlanetScene scene)
     {
-        long now = Stopwatch.GetTimestamp();
-        float deltaTime = (float)Stopwatch.GetElapsedTime(_previousFrame, now).TotalSeconds;
-        _previousFrame = now;
-        _controller.Update(Math.Max(deltaTime, 0.001f));
+        ImGui.TextUnformatted($"Altitude  {scene.Altitude:F1}");
+        float rate = ImGui.GetIO().Framerate;
+        float milliseconds = rate > 0 ? 1000f / rate : 0;
+        ImGui.TextUnformatted($"Frame  {milliseconds:F1} ms");
+        ImGui.TextUnformatted($"Terrain  {scene.TriangleCount:N0} triangles");
+        ImGui.Separator();
 
-        var io = ImGui.GetIO();
-        var size = view.Size;
-        
-        if (size.X > 0 && size.Y > 0)
+        PlanetSettings requested = DrawSettings(scene.Definition.Terrain);
+        ImGui.Separator();
+        if (scene.Error is string error)
         {
-            // The Silk.NET backend divides integer sizes. Use the actual scale for fractional DPI.
-            io.DisplayFramebufferScale = new Vector2(
-                (float)view.FramebufferSize.X / size.X, (float)view.FramebufferSize.Y / size.Y);
+            ImGui.TextWrapped($"Terrain update failed. {error}");
+        }
+        else
+        {
+            ImGui.TextUnformatted(requested == scene.Applied ? "Terrain up to date" : "Building terrain...");
         }
 
-        ImGui.SetNextWindowPos(new Vector2(Margin, Margin));
-        ImGui.SetNextWindowSize(new Vector2(Math.Clamp(size.X - 2 * Margin, 1, MaximumWidth), 0));
-        const ImGuiWindowFlags flags = ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoSavedSettings;
-
-        if (ImGui.Begin("Planet Editor", flags))
+        ImGui.Separator();
+        AtmosphereSettings atmosphere = scene.Definition.Atmosphere;
+        if (ImGui.CollapsingHeader("Atmosphere", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            ImGui.TextUnformatted($"Altitude  {altitude:F1}");
-            float milliseconds = io.Framerate > 0 ? 1000f / io.Framerate : 0;
-            ImGui.TextUnformatted($"Frame  {milliseconds:F1} ms");
-            ImGui.TextUnformatted($"Terrain  {triangles:N0} triangles");
-            ImGui.Separator();
-            requested = DrawSettings(requested);
-            ImGui.Separator();
-
-            if (error is not null)
-            {
-                ImGui.TextWrapped($"Terrain update failed. {error}");
-            }
-            else
-            {
-                ImGui.TextUnformatted(requested == applied ? "Terrain up to date" : "Updating terrain...");
-            }
-
-            ImGui.Separator();
-            if (ImGui.CollapsingHeader("Atmosphere", ImGuiTreeNodeFlags.DefaultOpen))
-            {
-                atmosphere = DrawAtmosphereSettings(atmosphere);
-            }
+            atmosphere = DrawAtmosphereSettings(atmosphere);
         }
 
-        _minimum = ImGui.GetWindowPos();
-        _maximum = _minimum + ImGui.GetWindowSize();
-        _activeItem = ImGui.IsAnyItemActive();
-        _captureKeyboard = io.WantCaptureKeyboard || io.WantTextInput || _activeItem;
-        ImGui.End();
-        _controller.Render();
-        return requested;
+        scene.Edit(requested, atmosphere);
     }
 
     private static PlanetSettings DrawSettings(PlanetSettings settings)
@@ -127,13 +82,4 @@ internal sealed class PlanetEditorPanel(GL gl, IView view, IInputContext input) 
 
         return new AtmosphereSettings(enabled, height, density);
     }
-
-    private static unsafe void ConfigureIo()
-    {
-        var io = ImGui.GetIO();
-        io.FontGlobalScale = 1.1f;
-        io.NativePtr->IniFilename = null;
-    }
-
-    public void Dispose() => _controller.Dispose();
 }

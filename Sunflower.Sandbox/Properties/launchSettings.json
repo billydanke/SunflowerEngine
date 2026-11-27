@@ -6,6 +6,10 @@
     "Planet": {
       "commandName": "Project",
       "commandLineArgs": "--planet"
+    },
+    "Solar System": {
+      "commandName": "Project",
+      "commandLineArgs": "--system"
     }
   }
 }

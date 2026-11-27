@@ -27,14 +27,16 @@ internal sealed class PlanetCamera
     private const float OrbitDistance = 140f;
     private const float SurfaceClearance = 0.50f;
     private PlanetTerrain _terrain;
+    private readonly Vector3 _initialRadial;
     private Vector3 _radial;
     private Vector3 _north;
     private Vector3 _target;
     private float _desiredDistance;
 
-    public PlanetCamera(PlanetTerrain terrain)
+    public PlanetCamera(PlanetTerrain terrain, Vector3 initialRadial)
     {
         _terrain = terrain;
+        _initialRadial = initialRadial;
         Reset();
     }
 
@@ -49,7 +51,7 @@ internal sealed class PlanetCamera
 
     public void Reset()
     {
-        _radial = PlanetSurface.Landmark;
+        _radial = _initialRadial;
         _north = Vector3.Normalize(Vector3.UnitY - _radial * _radial.Y);
         _target = _terrain.GetSurface(_radial).Position;
         Distance = _desiredDistance = OrbitDistance;

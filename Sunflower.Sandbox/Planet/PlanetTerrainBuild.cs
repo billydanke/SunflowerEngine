@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Sunflower.Sandbox.Planet;
 
-internal sealed class PlanetTerrainBuild : IDisposable
+internal sealed class PlanetTerrainBuild(PlanetSettings initialSettings) : IDisposable
 {
     private static readonly TimeSpan EditDelay = TimeSpan.FromMilliseconds(120);
     private readonly CancellationTokenSource _shutdown = new();
@@ -10,7 +10,7 @@ internal sealed class PlanetTerrainBuild : IDisposable
     private PlanetSettings _buildingSettings;
     private long _requestedAt;
 
-    public PlanetSettings Requested { get; private set; } = PlanetSettings.Default;
+    public PlanetSettings Requested { get; private set; } = initialSettings;
     public string? Error { get; private set; }
 
     public void Request(PlanetSettings settings)
@@ -23,7 +23,7 @@ internal sealed class PlanetTerrainBuild : IDisposable
         }
     }
 
-    public PlanetTerrain? Poll(PlanetSettings applied)
+    public PlanetTerrain? Poll(PlanetSettings? applied)
     {
         if (_build is { IsCompleted: true } finished)
         {

@@ -38,6 +38,18 @@ Use **Show atmosphere**, **Atmosphere height**, and **Density** to adjust the bl
 | `R` | Reset the camera to the starting view |
 | `Esc` | Exit |
 
+## Solar system
+
+Select the **Solar System** launch profile in Visual Studio. To reproduce a specific starting layout, run:
+
+```powershell
+dotnet run --project Sunflower.Sandbox -- --system 31415
+```
+
+Each system seed generates a star and 3–8 planets, including their terrain, atmospheres, orbit distances, and starting angles. Enter a seed and choose **Generate System**, or choose **Randomize** to generate a new layout.
+
+Select a planet in the viewport or the sidebar, then choose **Edit Planet**. The **Back to System** button and `Esc` return to the overview. Each planet keeps its edits and marker for the current session. Right-drag or use `WASD` to orbit the overview, scroll to zoom, and press `R` to reset the view.
+
 ## 1440p benchmark
 
 From the solution directory, run:
