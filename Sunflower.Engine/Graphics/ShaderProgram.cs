@@ -3,12 +3,12 @@ using Silk.NET.OpenGL;
 
 namespace Sunflower.Engine.Graphics;
 
-internal sealed class ShaderProgram : IDisposable
+public sealed class ShaderProgram : IDisposable
 {
     private readonly GL _gl;
     private uint _handle;
 
-    public ShaderProgram(GL gl, string vertexSource, string fragmentSource)
+    internal ShaderProgram(GL gl, string vertexSource, string fragmentSource)
     {
         _gl = gl;
         uint vertex = Compile(gl, ShaderType.VertexShader, vertexSource);
@@ -58,6 +58,8 @@ internal sealed class ShaderProgram : IDisposable
     public void SetVector(int location, Vector3 value) => _gl.Uniform3(location, value.X, value.Y, value.Z);
 
     public void SetBoolean(int location, bool value) => _gl.Uniform1(location, value ? 1 : 0);
+
+    public void SetFloat(int location, float value) => _gl.Uniform1(location, value);
 
     public void Dispose()
     {

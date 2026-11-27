@@ -89,6 +89,10 @@ public sealed class Renderer : IDisposable
 
     public RenderTarget CreateRenderTarget(int width, int height) => new(_gl, width, height);
 
+    public RenderTarget CreateSampleableRenderTarget(int width, int height) => new(_gl, width, height, sampleable: true);
+
+    public ShaderProgram CreateShaderProgram(string vertexSource, string fragmentSource) => new ShaderProgram(_gl, vertexSource, fragmentSource);
+
     public void SetRenderTarget(RenderTarget target)
     {
         target.Bind();
@@ -98,6 +102,12 @@ public sealed class Renderer : IDisposable
     public void Present(RenderTarget target)
     {
         target.BlitToWindow(_width, _height);
+        _gl.Viewport(0, 0, (uint)_width, (uint)_height);
+    }
+
+    public void UseWindowFramebuffer()
+    {
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
         _gl.Viewport(0, 0, (uint)_width, (uint)_height);
     }
 

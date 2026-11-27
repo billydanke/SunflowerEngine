@@ -23,7 +23,7 @@ internal sealed class PlanetEditorPanel(GL gl, IView view, IInputContext input) 
 
     public bool CapturesMouse(Vector2 point) => _activeItem || (point.X >= _minimum.X && point.X < _maximum.X && point.Y >= _minimum.Y && point.Y < _maximum.Y);
 
-    public PlanetSettings Draw(PlanetSettings requested, PlanetSettings applied, string? error, float altitude, int triangles)
+    public PlanetSettings Draw(PlanetSettings requested, PlanetSettings applied, string? error, float altitude, int triangles, ref AtmosphereSettings atmosphere)
     {
         long now = Stopwatch.GetTimestamp();
         float deltaTime = (float)Stopwatch.GetElapsedTime(_previousFrame, now).TotalSeconds;
@@ -61,6 +61,12 @@ internal sealed class PlanetEditorPanel(GL gl, IView view, IInputContext input) 
             else
             {
                 ImGui.TextUnformatted(requested == applied ? "Terrain up to date" : "Updating terrain...");
+            }
+
+            ImGui.Separator();
+            if (ImGui.CollapsingHeader("Atmosphere", ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                atmosphere = DrawAtmosphereSettings(atmosphere);
             }
         }
 
@@ -103,6 +109,23 @@ internal sealed class PlanetEditorPanel(GL gl, IView view, IInputContext input) 
         }
 
         return new PlanetSettings(seed, mountainHeight, roughness, snowLine);
+    }
+
+    private static AtmosphereSettings DrawAtmosphereSettings(AtmosphereSettings settings)
+    {
+        bool enabled = settings.Enabled;
+        float height = settings.Height;
+        float density = settings.Density;
+
+        ImGui.Checkbox("Show atmosphere", ref enabled);
+        ImGui.PushItemWidth(-1);
+        ImGui.TextUnformatted("Atmosphere height");
+        ImGui.SliderFloat("##AtmosphereHeight", ref height, 1, 18, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+        ImGui.TextUnformatted("Density");
+        ImGui.SliderFloat("##AtmosphereDensity", ref density, 0, 2.5f, "%.2fx", ImGuiSliderFlags.AlwaysClamp);
+        ImGui.PopItemWidth();
+
+        return new AtmosphereSettings(enabled, height, density);
     }
 
     private static unsafe void ConfigureIo()

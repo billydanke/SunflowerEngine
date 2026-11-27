@@ -8,13 +8,15 @@ namespace Sunflower.Sandbox.Planet;
 internal sealed class PlanetSandbox : Application
 {
     private static readonly Vector3 Background = new Vector3(0.025f, 0.045f, 0.085f);
-    private static readonly Vector3 SunDirection = new Vector3(0.6f, 0.7f, 1);
+    private static readonly Vector3 SunDirection = Vector3.Normalize(new Vector3(0.6f, 0.7f, 1));
 
     private List<Mesh> _terrainMeshes = [];
     private PlanetTerrain _terrain = null!;
     private PlanetCamera _camera = null!;
     private PlanetTerrainBuild? _terrainBuild;
     private PlanetEditorPanel? _editor;
+    private PlanetAtmosphere? _atmosphere;
+    private AtmosphereSettings _atmosphereSettings = AtmosphereSettings.Default;
     private IKeyboard? _keyboard;
     private IMouse? _mouse;
     private Mesh? _pinMesh;
@@ -33,6 +35,7 @@ internal sealed class PlanetSandbox : Application
         _terrainMeshes = UploadTerrain(renderer, _terrain);
         _pinMesh = CubeGeometry.Create(renderer);
         _terrainBuild = new PlanetTerrainBuild();
+        _atmosphere = new PlanetAtmosphere(renderer);
         _editor = new PlanetEditorPanel(renderer.OpenGL, View, input);
         _keyboard.KeyDown += OnKeyDown;
         _mouse.MouseDown += OnMouseDown;
@@ -84,6 +87,12 @@ internal sealed class PlanetSandbox : Application
         PlanetView view = _camera.CreateView(renderer.AspectRatio);
         PlaceMarker(view);
 
+        if (_atmosphereSettings.IsVisible)
+        {
+            var size = View.FramebufferSize;
+            _atmosphere!.BeginScene(renderer, size.X, size.Y);
+        }
+
         renderer.Clear(Background);
         foreach (var mesh in _terrainMeshes)
         {
@@ -95,7 +104,12 @@ internal sealed class PlanetSandbox : Application
             DrawMarker(renderer, view, marker);
         }
 
-        PlanetSettings requested = _editor!.Draw(terrainBuild.Requested, _terrain.Settings, terrainBuild.Error, _camera.Altitude, _terrain.TriangleCount);
+        if (_atmosphereSettings.IsVisible)
+        {
+            _atmosphere!.Composite(renderer, view, PlanetSurface.Radius, SunDirection, _atmosphereSettings);
+        }
+
+        PlanetSettings requested = _editor!.Draw(terrainBuild.Requested, _terrain.Settings, terrainBuild.Error, _camera.Altitude, _terrain.TriangleCount, ref _atmosphereSettings);
         terrainBuild.Request(requested);
     }
 
@@ -251,6 +265,7 @@ internal sealed class PlanetSandbox : Application
 
         _terrainBuild?.Dispose();
         _editor?.Dispose();
+        _atmosphere?.Dispose();
         _pinMesh?.Dispose();
         DisposeMeshes(_terrainMeshes);
     }

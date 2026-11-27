@@ -27,6 +27,8 @@ The camera starts in orbit over a snowy summit. Scroll in to follow the same poi
 
 The **Planet Editor** panel shows altitude, frame time, and terrain triangle count. Enter a seed and press Enter, or adjust mountain height, roughness, and the snow line. The current terrain stays visible while the new mesh builds. The camera and marker keep their surface coordinates when the replacement appears.
 
+Use **Show atmosphere**, **Atmosphere height**, and **Density** to adjust the blue rim from orbit and the sky and haze near the surface. These controls update the atmosphere without regenerating terrain. Orbit toward the boundary between the day and night sides to see the sunset colors.
+
 | Key or gesture | Action |
 | --- | --- |
 | Right-drag or `WASD` | Orbit around the planet |
