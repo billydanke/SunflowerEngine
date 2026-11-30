@@ -14,6 +14,7 @@ public sealed class RenderTarget : IDisposable
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+
         _gl = gl;
         _sampleable = sampleable;
         Width = width;
@@ -40,10 +41,7 @@ public sealed class RenderTarget : IDisposable
             }
 
             var status = gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer);
-            if (status != GLEnum.FramebufferComplete)
-            {
-                throw new InvalidOperationException($"Could not create a {width}×{height} render target ({status}).");
-            }
+            if (status != GLEnum.FramebufferComplete) throw new InvalidOperationException($"Could not create a {width}×{height} render target ({status}).");
         }
         catch
         {
@@ -63,10 +61,7 @@ public sealed class RenderTarget : IDisposable
     public void BindTextures(uint colorUnit, uint depthUnit)
     {
         ObjectDisposedException.ThrowIf(_framebuffer == 0, this);
-        if (!_sampleable)
-        {
-            throw new InvalidOperationException("This render target does not have texture attachments.");
-        }
+        if (!_sampleable) throw new InvalidOperationException("This render target does not have texture attachments.");
 
         _gl.BindTextureUnit(colorUnit, _color);
         _gl.BindTextureUnit(depthUnit, _depth);
@@ -81,8 +76,7 @@ public sealed class RenderTarget : IDisposable
     internal void BlitToWindow(int width, int height)
     {
         _gl.BindFramebuffer(FramebufferTarget.DrawFramebuffer, 0);
-        _gl.BlitFramebuffer(0, 0, Width, Height, 0, 0, width, height,
-            ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Linear);
+        _gl.BlitFramebuffer(0, 0, Width, Height, 0, 0, width, height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Linear);
         _gl.BindFramebuffer(FramebufferTarget.ReadFramebuffer, 0);
     }
 
@@ -96,6 +90,7 @@ public sealed class RenderTarget : IDisposable
     private void AttachTexture(uint texture, SizedInternalFormat format, FramebufferAttachment attachment)
     {
         _gl.BindTexture(TextureTarget.Texture2D, texture);
+
         try
         {
             _gl.TexStorage2D(TextureTarget.Texture2D, 1, format, (uint)Width, (uint)Height);

@@ -62,6 +62,7 @@ public sealed class Renderer : IDisposable
     {
         _gl = gl;
         _gl.Enable(EnableCap.DepthTest);
+
         // System.Numerics perspective matrices use a zero-to-one depth range.
         _gl.ClipControl(ClipControlOrigin.LowerLeft, ClipControlDepth.ZeroToOne);
 
@@ -80,16 +81,15 @@ public sealed class Renderer : IDisposable
 
     public int DrawCalls { get; private set; }
 
-    public Mesh CreateMesh(ReadOnlySpan<Vertex> vertices, ReadOnlySpan<uint> indices) =>
-        new(_gl, vertices, indices);
+    public Mesh CreateMesh(ReadOnlySpan<Vertex> vertices, ReadOnlySpan<uint> indices) => new Mesh(_gl, vertices, indices);
 
-    public InstanceBuffer CreateInstanceBuffer() => new(_gl);
+    public InstanceBuffer CreateInstanceBuffer() => new InstanceBuffer(_gl);
 
-    public GpuTimer CreateGpuTimer() => new(_gl);
+    public GpuTimer CreateGpuTimer() => new GpuTimer(_gl);
 
-    public RenderTarget CreateRenderTarget(int width, int height) => new(_gl, width, height);
+    public RenderTarget CreateRenderTarget(int width, int height) => new RenderTarget(_gl, width, height);
 
-    public RenderTarget CreateSampleableRenderTarget(int width, int height) => new(_gl, width, height, sampleable: true);
+    public RenderTarget CreateSampleableRenderTarget(int width, int height) => new RenderTarget(_gl, width, height, sampleable: true);
 
     public ShaderProgram CreateShaderProgram(string vertexSource, string fragmentSource) => new ShaderProgram(_gl, vertexSource, fragmentSource);
 
@@ -114,10 +114,7 @@ public sealed class Renderer : IDisposable
     public void CheckGraphicsErrors()
     {
         var error = _gl.GetError();
-        if (error != GLEnum.NoError)
-        {
-            throw new InvalidOperationException($"OpenGL reported {error}.");
-        }
+        if (error != GLEnum.NoError) throw new InvalidOperationException($"OpenGL reported {error}.");
     }
 
     public void Clear(Vector3 background)
@@ -134,13 +131,9 @@ public sealed class Renderer : IDisposable
         DrawCalls++;
     }
 
-    public void DrawInstanced(Mesh mesh, InstanceBuffer instances, Matrix4x4 viewProjection, Vector3 color,
-        Vector3 directionToLight)
+    public void DrawInstanced(Mesh mesh, InstanceBuffer instances, Matrix4x4 viewProjection, Vector3 color, Vector3 directionToLight)
     {
-        if (instances.Count == 0)
-        {
-            return;
-        }
+        if (instances.Count == 0) return;
 
         SetLightingUniforms(viewProjection, color, directionToLight, instanced: true);
         instances.Bind();
@@ -161,10 +154,7 @@ public sealed class Renderer : IDisposable
 
     internal void Resize(int width, int height)
     {
-        if (width == _width && height == _height)
-        {
-            return;
-        }
+        if (width == _width && height == _height) return;
 
         _gl.Viewport(0, 0, (uint)width, (uint)height);
         _width = width;

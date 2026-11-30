@@ -22,16 +22,10 @@ public sealed class GpuTimer : IDisposable
     public void Begin(long frame)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_active)
-        {
-            throw new InvalidOperationException("The GPU timer is already measuring a frame.");
-        }
+        if (_active) throw new InvalidOperationException("The GPU timer is already measuring a frame!");
 
-        // Skip a sample when the GPU is behind so reading timings never stalls rendering.
-        if (_pending == QueryCount)
-        {
-            return;
-        }
+        // Skips a sample when the GPU is behind so reading timings doesn't stall rendering.
+        if (_pending == QueryCount) return;
 
         _frames[_next] = frame;
         _gl.BeginQuery(QueryTarget.TimeElapsed, _queries[_next]);
@@ -53,18 +47,13 @@ public sealed class GpuTimer : IDisposable
     {
         frame = 0;
         milliseconds = 0;
-        if (_pending == 0)
-        {
-            return false;
-        }
+
+        if (_pending == 0) return false;
 
         int oldest = (_next - _pending + QueryCount) % QueryCount;
         uint query = _queries[oldest];
         _gl.GetQueryObject(query, QueryObjectParameterName.ResultAvailable, out int available);
-        if (available == 0)
-        {
-            return false;
-        }
+        if (available == 0) return false;
 
         _gl.GetQueryObject(query, QueryObjectParameterName.Result, out ulong nanoseconds);
         _pending--;

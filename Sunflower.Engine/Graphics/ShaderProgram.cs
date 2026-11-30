@@ -13,18 +13,17 @@ public sealed class ShaderProgram : IDisposable
         _gl = gl;
         uint vertex = Compile(gl, ShaderType.VertexShader, vertexSource);
         uint fragment = 0;
+
         try
         {
             fragment = Compile(gl, ShaderType.FragmentShader, fragmentSource);
             _handle = gl.CreateProgram();
+
             gl.AttachShader(_handle, vertex);
             gl.AttachShader(_handle, fragment);
             gl.LinkProgram(_handle);
             gl.GetProgram(_handle, ProgramPropertyARB.LinkStatus, out int linked);
-            if (linked == 0)
-            {
-                throw new InvalidOperationException($"Could not link the shader program:\n{gl.GetProgramInfoLog(_handle)}");
-            }
+            if (linked == 0) throw new InvalidOperationException($"Could not link the shader program:\n{gl.GetProgramInfoLog(_handle)}");
 
             gl.DetachShader(_handle, vertex);
             gl.DetachShader(_handle, fragment);
@@ -36,11 +35,7 @@ public sealed class ShaderProgram : IDisposable
         }
         finally
         {
-            if (fragment != 0)
-            {
-                gl.DeleteShader(fragment);
-            }
-
+            if (fragment != 0) gl.DeleteShader(fragment);
             gl.DeleteShader(vertex);
         }
     }
@@ -73,15 +68,13 @@ public sealed class ShaderProgram : IDisposable
     private static uint Compile(GL gl, ShaderType type, string source)
     {
         uint shader = gl.CreateShader(type);
+
         try
         {
             gl.ShaderSource(shader, source);
             gl.CompileShader(shader);
             gl.GetShader(shader, ShaderParameterName.CompileStatus, out int compiled);
-            if (compiled == 0)
-            {
-                throw new InvalidOperationException($"Could not compile {type}:\n{gl.GetShaderInfoLog(shader)}");
-            }
+            if (compiled == 0) throw new InvalidOperationException($"Could not compile {type}:\n{gl.GetShaderInfoLog(shader)}");
 
             return shader;
         }

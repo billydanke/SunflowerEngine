@@ -20,9 +20,9 @@ public sealed class InstanceBuffer : IDisposable
     {
         ObjectDisposedException.ThrowIf(_handle == 0, this);
         _gl.BindBuffer(BufferTargetARB.ShaderStorageBuffer, _handle);
+
         // Replacing the store lets the driver keep in-flight frames on their previous storage.
-        _gl.BufferData(BufferTargetARB.ShaderStorageBuffer, transforms,
-            streaming ? BufferUsageARB.StreamDraw : BufferUsageARB.StaticDraw);
+        _gl.BufferData(BufferTargetARB.ShaderStorageBuffer, transforms, streaming ? BufferUsageARB.StreamDraw : BufferUsageARB.StaticDraw);
         Count = transforms.Length;
     }
 

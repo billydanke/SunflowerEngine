@@ -14,10 +14,7 @@ public abstract class Application
 
     public void Run(string title, int width = 1280, int height = 720, bool vSync = true)
     {
-        if (_window is not null)
-        {
-            throw new InvalidOperationException("This application is already running.");
-        }
+        if (_window is not null) throw new InvalidOperationException("This application is already running.");
 
         var options = WindowOptions.Default;
         options.Title = title;
@@ -25,11 +22,11 @@ public abstract class Application
         options.WindowBorder = WindowBorder.Resizable;
         options.VSync = vSync;
         options.PreferredDepthBufferBits = 24;
-        options.API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core,
-            ContextFlags.ForwardCompatible, new APIVersion(4, 6));
+        options.API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(4, 6));
 
         using var window = Window.Create(options);
         _window = window;
+
         try
         {
             InitializeWindow(window);
@@ -37,6 +34,7 @@ public abstract class Application
             using var input = window.CreateInput();
             using var gl = GL.GetApi(window);
             using var renderer = new Renderer(gl);
+
             Console.WriteLine($"OpenGL {gl.GetStringS(StringName.Version)}");
             Console.WriteLine($"GPU: {gl.GetStringS(StringName.Renderer)}");
 
@@ -59,11 +57,7 @@ public abstract class Application
 
     protected void RequestExit() => _window?.Close();
 
-    protected bool VSync
-    {
-        get => _window!.VSync;
-        set => _window!.VSync = value;
-    }
+    protected bool VSync { get => _window!.VSync; set => _window!.VSync = value; }
 
     protected void SetWindowTitle(string title) => _window!.Title = title;
 
@@ -85,9 +79,7 @@ public abstract class Application
         }
         catch (Exception exception)
         {
-            throw new InvalidOperationException(
-                "Could not open an OpenGL 4.6 core window. Check the graphics driver and OpenGL support.",
-                exception);
+            throw new InvalidOperationException("Could not open an OpenGL 4.6 core window. Check the graphics driver and OpenGL support.", exception);
         }
     }
 
@@ -101,6 +93,7 @@ public abstract class Application
             double delta = Math.Min(elapsed, MaximumFrameTime);
             OnUpdate((float)delta);
             accumulator += delta;
+
             while (!window.IsClosing && accumulator >= FixedStep)
             {
                 OnFixedUpdate((float)FixedStep);
@@ -111,10 +104,7 @@ public abstract class Application
         void Render(double elapsed)
         {
             var size = window.FramebufferSize;
-            if (size.X <= 0 || size.Y <= 0)
-            {
-                return;
-            }
+            if (size.X <= 0 || size.Y <= 0) return;
 
             renderer.Resize(size.X, size.Y);
             renderer.BeginFrame();
@@ -123,16 +113,19 @@ public abstract class Application
 
         window.Update += Update;
         window.Render += Render;
+
         try
         {
             window.Run(() =>
             {
                 window.DoEvents();
+
                 if (!window.IsClosing)
                 {
                     window.DoUpdate();
                 }
 
+                // This is in its own if statement to prevent a render call at close.
                 if (!window.IsClosing)
                 {
                     window.DoRender();

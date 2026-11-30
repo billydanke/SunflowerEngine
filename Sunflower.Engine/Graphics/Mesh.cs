@@ -13,17 +13,11 @@ public sealed class Mesh : IDisposable
 
     internal unsafe Mesh(GL gl, ReadOnlySpan<Vertex> vertices, ReadOnlySpan<uint> indices)
     {
-        if (vertices.IsEmpty || indices.IsEmpty || indices.Length % 3 != 0)
-        {
-            throw new ArgumentException("A mesh needs vertices and complete indexed triangles.");
-        }
+        if (vertices.IsEmpty || indices.IsEmpty || indices.Length % 3 != 0) throw new ArgumentException("A mesh needs vertices and complete indexed triangles.");
 
         foreach (uint index in indices)
         {
-            if (index >= (uint)vertices.Length)
-            {
-                throw new ArgumentOutOfRangeException(nameof(indices), "An index references a missing vertex.");
-            }
+            if (index >= (uint)vertices.Length) throw new ArgumentOutOfRangeException(nameof(indices), "An index references a missing vertex.");
         }
 
         _gl = gl;
@@ -37,9 +31,9 @@ public sealed class Mesh : IDisposable
 
             gl.BindVertexArray(_vertexArray);
             gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vertexBuffer);
-            gl.BufferData<Vertex>(BufferTargetARB.ArrayBuffer, vertices, BufferUsageARB.StaticDraw);
+            gl.BufferData(BufferTargetARB.ArrayBuffer, vertices, BufferUsageARB.StaticDraw);
             gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _indexBuffer);
-            gl.BufferData<uint>(BufferTargetARB.ElementArrayBuffer, indices, BufferUsageARB.StaticDraw);
+            gl.BufferData(BufferTargetARB.ElementArrayBuffer, indices, BufferUsageARB.StaticDraw);
 
             gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, (uint)sizeof(Vertex), null);
             gl.EnableVertexAttribArray(0);
