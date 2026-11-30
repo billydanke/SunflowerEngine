@@ -19,8 +19,7 @@ vec2 sphereInterval(vec3 origin, vec3 ray, float radius)
 {
     float projection = dot(origin, ray);
     float discriminant = projection * projection - dot(origin, origin) + radius * radius;
-    if (discriminant < 0.0)
-        return vec2(1.0, -1.0);
+    if (discriminant < 0.0) return vec2(1.0, -1.0);
 
     float halfLength = sqrt(discriminant);
     return vec2(-projection - halfLength, -projection + halfLength);
@@ -29,6 +28,7 @@ vec2 sphereInterval(vec3 origin, vec3 ray, float radius)
 vec2 airDensity(float radius, vec2 scaleHeight)
 {
     float altitude = max(radius - uRadius, 0.0);
+
     // Taper to zero at the top of the shell so its boundary has no visible edge.
     return max(exp(-altitude / scaleHeight) - exp(-1.0 / densityFalloff), 0.0);
 }
@@ -45,8 +45,7 @@ vec3 sunlight(vec3 point, float radius, vec2 scaleHeight, vec3 rayleigh, float m
     float relativeRadius = uRadius / radius;
     float horizon = -sqrt(max(1.0 - relativeRadius * relativeRadius, 0.0));
     float visible = smoothstep(horizon - 0.012, horizon + 0.012, elevation);
-    if (visible <= 0.0)
-        return vec3(0.0);
+    if (visible <= 0.0) return vec3(0.0);
 
     float outerRadius = uRadius + uHeight;
     float exitDistance = sqrt(max(outerRadius * outerRadius - radius * radius + alongSun * alongSun, 0.0)) - alongSun;
@@ -56,12 +55,11 @@ vec3 sunlight(vec3 point, float radius, vec2 scaleHeight, vec3 rayleigh, float m
 
     // Approximate the sun path around its densest point. Curvature keeps the
     // effective length finite at the horizon, where a flat air column diverges.
-    vec2 effectiveLength = 2.0 * scaleHeight /
-        (rising + sqrt(rising * rising + 2.0 * scaleHeight / closest));
-    vec2 lightDepth = airDensity(closest, scaleHeight) *
-        (min(effectiveLength, beforeClosest) + min(effectiveLength, max(exitDistance - beforeClosest, 0.0)));
+    vec2 effectiveLength = 2.0 * scaleHeight / (rising + sqrt(rising * rising + 2.0 * scaleHeight / closest));
+    vec2 lightDepth = airDensity(closest, scaleHeight) * (min(effectiveLength, beforeClosest) + min(effectiveLength, max(exitDistance - beforeClosest, 0.0)));
     float twilight = (1.0 - smoothstep(0.03, 0.32, elevation)) * min(uDensity, 1.0);
     vec3 warmLight = mix(vec3(1.0), vec3(1.58, 0.62, 0.18), twilight);
+
     return visible * transmittance(lightDepth, rayleigh, mie) * warmLight;
 }
 
@@ -80,7 +78,7 @@ void main()
 
     if (hitTerrain)
     {
-        // The engine uses zero-to-one clip depth; the sampled depth is already NDC z.
+        // The engine uses zero-to-one clip depth. The sampled depth is already NDC z.
         vec4 hit = uInverseViewProjection * vec4(ndc, depth, 1.0);
         surface = hit.xyz / hit.w;
         end = min(end, dot(surface - uCamera, ray));
@@ -123,8 +121,7 @@ void main()
             float radius = length(point);
             vec2 sampleDepth = airDensity(radius, scaleHeight) * stepLength;
             vec3 airLight = rayleigh * (sampleDepth.x * rayleighPhase) + mie * (sampleDepth.y * miePhase);
-            scattered += airLight * sunlight(point, radius, scaleHeight, rayleigh, mie) *
-                transmittance(opticalDepth + sampleDepth * 0.5, rayleigh, mie);
+            scattered += airLight * sunlight(point, radius, scaleHeight, rayleigh, mie) * transmittance(opticalDepth + sampleDepth * 0.5, rayleigh, mie);
             opticalDepth += sampleDepth;
         }
     }

@@ -19,10 +19,12 @@ vec3 compositeStar(vec3 color, vec3 origin, inout float sceneDistance)
     float centerDistance = dot(-origin, uRay);
     vec3 lateral = origin + centerDistance * uRay;
     float radius = length(lateral) / uStarRadius;
+
     if (radius <= 1.0)
     {
         float facing = sqrt(max(1.0 - radius * radius, 0.0));
         float surfaceDistance = centerDistance - uStarRadius * facing;
+
         if (surfaceDistance < sceneDistance)
         {
             sceneDistance = surfaceDistance;
@@ -55,16 +57,15 @@ void main()
         float closest = dot(center - origin, uRay);
         vec3 offset = origin + closest * uRay - center;
         float lateralSquared = dot(offset, offset);
-        if (lateralSquared >= outerRadius * outerRadius)
-            continue;
+
+        if (lateralSquared >= outerRadius * outerRadius) continue;
 
         float halfChord = sqrt(outerRadius * outerRadius - lateralSquared);
         float start = max(closest - halfChord, 0.0);
         float stop = min(closest + halfChord, sceneDistance);
-        if (lateralSquared < layer.x * layer.x)
-            stop = min(stop, closest - sqrt(layer.x * layer.x - lateralSquared));
-        if (stop <= start)
-            continue;
+
+        if (lateralSquared < layer.x * layer.x) stop = min(stop, closest - sqrt(layer.x * layer.x - lateralSquared));
+        if (stop <= start) continue;
 
         // Sample only visible air. Opaque geometry in the depth buffer clips the halo.
         const int samples = 4;
@@ -72,6 +73,7 @@ void main()
         vec3 sun = normalize(-center);
         vec3 glow = vec3(0.0);
         float weight = 0.0;
+        
         for (int sampleIndex = 0; sampleIndex < samples; ++sampleIndex)
         {
             float distance = start + (float(sampleIndex) + 0.5) * stepLength;

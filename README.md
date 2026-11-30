@@ -1,5 +1,11 @@
 # SunflowerEngine
 
+## About
+
+This is the base 3D rendering engine used for (ideally) a planetary RTS and likely more projects down the road.
+
+## Example Base Cube Sandbox
+
 Open `SunflowerEngine.slnx` and run `Sunflower.Sandbox` with .NET 10 and an OpenGL 4.6 driver.
 
 | Key | Action |
@@ -10,7 +16,7 @@ Open `SunflowerEngine.slnx` and run `Sunflower.Sandbox` with .NET 10 and an Open
 | `V` | Toggle VSync |
 | `R` | Reset the camera |
 | `WASD`, `Space`, `Left Ctrl` | Fly, rise, or descend |
-| Hold right mouse | Look around |
+| `Hold RMB` | Look around |
 | `Esc` | Exit |
 
 The window title shows the current scene, draw calls, average frame time, and latest completed GPU measurement.
