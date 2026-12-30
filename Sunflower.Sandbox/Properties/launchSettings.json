@@ -10,6 +10,10 @@
     "Solar System": {
       "commandName": "Project",
       "commandLineArgs": "--system"
+    },
+    "Simulation": {
+      "commandName": "Project",
+      "commandLineArgs": "--simulation"
     }
   }
 }

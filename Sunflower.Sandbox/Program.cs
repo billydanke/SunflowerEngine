@@ -2,6 +2,7 @@ using System.Globalization;
 using Sunflower.Engine;
 using Sunflower.Sandbox;
 using Sunflower.Sandbox.Planet;
+using Sunflower.Sandbox.Units;
 
 try
 {
@@ -39,6 +40,10 @@ try
             }
         }
     }
+    else if (args is ["--simulation"])
+    {
+        new SimulationSandbox().Run(DemoOptions("Sunflower Sandbox | Simulation"));
+    }
     else if (args is ["--planet"])
     {
         new PlanetSandbox().Run(DemoOptions("Sunflower Sandbox | Planet"));
@@ -58,7 +63,7 @@ try
     }
     else
     {
-        Console.Error.WriteLine("Usage: Sunflower.Sandbox [--planet | --system [seed] | --benchmark | --benchmark-planet]");
+        Console.Error.WriteLine("Usage: Sunflower.Sandbox [--planet | --system [seed] | --simulation | --benchmark | --benchmark-planet]");
         return 2;
     }
     return 0;

@@ -2,4 +2,7 @@
   <Project Path="Sunflower.Engine/Sunflower.Engine.csproj" />
   <Project Path="Sunflower.Engine.Tests/Sunflower.Engine.Tests.csproj" />
   <Project Path="Sunflower.Sandbox/Sunflower.Sandbox.csproj" />
+  <Project Path="Sunflower.Simulation/Sunflower.Simulation.csproj" />
+  <Project Path="Sunflower.Simulation.Benchmark/Sunflower.Simulation.Benchmark.csproj" />
+  <Project Path="Sunflower.Simulation.Tests/Sunflower.Simulation.Tests.csproj" />
 </Solution>

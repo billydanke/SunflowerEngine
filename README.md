@@ -16,6 +16,41 @@ This is the base 3D rendering engine used for (ideally) a planetary RTS and like
 
 Run the tests with `dotnet test`. The renderer tests need an OpenGL 4.6 driver.
 
+## Simulation
+
+`Sunflower.Simulation` has no graphics code, so a dedicated server can use it directly.
+
+- **World:** entities are handles that stop working once the entity is destroyed. Each component type is stored in its own packed array.
+- **Ticks:** `GameSimulation` runs commands and then systems, 10 times per second by default. Players change the world only through commands.
+- **Threads:** `JobPool` splits a system's work across CPU cores. The result is the same for any number of threads.
+- **Real time:** `SimulationRunner` gives the simulation its own thread. If ticks take too long the game slows down and reports the lost time, while rendering continues.
+- **Snapshots:** `UnitSnapshotPublisher` hands the renderer a copy of the last two unit states to blend between.
+- **Replays:** recorded commands lead to the same checksum on the same build and kind of machine.
+
+Units currently move in straight lines over smooth spheres. Terrain, pathfinding and collisions are not in place yet.
+
+To time ticks for 10,000 to 100,000 units without opening a window, run:
+
+```powershell
+dotnet run --project Sunflower.Simulation.Benchmark -c Release
+```
+
+To see 10,000 units, select the **Simulation** launch profile or run:
+
+```powershell
+dotnet run --project Sunflower.Sandbox -- --simulation
+```
+
+| Key or gesture | Action |
+| --- | --- |
+| Right-drag or `WASD` | Orbit around the planet |
+| Scroll | Zoom |
+| `L` | Toggle an overload that makes every tick take at least 150 ms |
+| `V` | Toggle VSync |
+| `Esc` | Exit |
+
+The window title shows the tick, its duration, the time lost to slow ticks and the average frame time.
+
 ## Example Base Cube Sandbox
 
 Open `SunflowerEngine.slnx` and run `Sunflower.Sandbox` with .NET 10 and an OpenGL 4.6 driver.
