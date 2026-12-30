@@ -6,8 +6,10 @@ using Sunflower.Engine.Graphics;
 
 namespace Sunflower.Sandbox;
 
-internal sealed class CubeSandbox(BenchmarkCapture? benchmark = null) : Application
+internal sealed class CubeSandbox(BenchmarkCapture? benchmark = null, bool moving = false) : Application
 {
+    public const int BenchmarkWidth = 2560;
+    public const int BenchmarkHeight = 1440;
     private static readonly Vector3 Background = new(0.06f, 0.09f, 0.13f);
     private static readonly Vector3 CubeColor = new(1.0f, 0.72f, 0.23f);
     private static readonly Vector3 DirectionToLight = new(2, 3, 4);
@@ -20,7 +22,7 @@ internal sealed class CubeSandbox(BenchmarkCapture? benchmark = null) : Applicat
     private GpuTimer? _timer;
     private RenderTarget? _target;
     private InstanceField? _field;
-    private bool _moving;
+    private bool _moving = moving;
     private bool _uploadPending;
     private int _count;
     private double _previousAngle;
@@ -49,9 +51,8 @@ internal sealed class CubeSandbox(BenchmarkCapture? benchmark = null) : Applicat
 
         if (benchmark is not null)
         {
-            _moving = benchmark.Moving;
             SelectScene(InstanceField.MaximumCount);
-            _target = renderer.CreateRenderTarget(BenchmarkCapture.Width, BenchmarkCapture.Height);
+            _target = renderer.CreateRenderTarget(BenchmarkWidth, BenchmarkHeight);
         }
         else
         {
@@ -93,6 +94,11 @@ internal sealed class CubeSandbox(BenchmarkCapture? benchmark = null) : Applicat
         if (finished)
         {
             renderer.CheckGraphicsErrors();
+            if (_lastDrawCalls != 1)
+            {
+                throw new InvalidOperationException($"Expected one scene draw call, but recorded {_lastDrawCalls}.");
+            }
+
             benchmark!.Report(_lastDrawCalls);
             RequestExit();
             return;
@@ -110,12 +116,12 @@ internal sealed class CubeSandbox(BenchmarkCapture? benchmark = null) : Applicat
             aspect = (float)_target.Width / _target.Height;
         }
 
-        var viewProjection = _camera.GetViewProjection(aspect);
+        Camera view = _camera.CreateView(aspect);
         _timer.Begin(_frame);
         try
         {
             renderer.Clear(Background);
-            RenderScene(renderer, viewProjection, interpolation);
+            RenderScene(renderer, view, interpolation);
         }
         finally
         {
@@ -135,23 +141,23 @@ internal sealed class CubeSandbox(BenchmarkCapture? benchmark = null) : Applicat
         }
     }
 
-    private void RenderScene(Renderer renderer, Matrix4x4 viewProjection, float interpolation)
+    private void RenderScene(Renderer renderer, Camera view, float interpolation)
     {
         if (_count == 0)
         {
             double angle = _previousAngle + (_angle - _previousAngle) * interpolation;
             var world = Matrix4x4.CreateFromAxisAngle(RotationAxis, (float)(angle % Math.Tau));
-            renderer.Draw(_cube!, world, viewProjection, CubeColor, DirectionToLight);
+            renderer.Draw(_cube!, renderer.DefaultMaterial, world, view, CubeColor, DirectionToLight);
             return;
         }
 
         if (_uploadPending || _moving)
         {
-            _instances!.SetTransforms(_field!.Transforms, streaming: _moving);
+            _instances!.SetInstances(_field!.Instances, streaming: _moving);
             _uploadPending = false;
         }
 
-        renderer.DrawInstanced(_cube!, _instances!, viewProjection, CubeColor, DirectionToLight);
+        renderer.DrawInstanced(_cube!, renderer.DefaultMaterial, _instances!, view, CubeColor, DirectionToLight);
     }
 
     private void ResetStats()

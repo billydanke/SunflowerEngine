@@ -1,27 +1,12 @@
 using System.Numerics;
+using Sunflower.Engine.Graphics;
 
 namespace Sunflower.Sandbox.Planet;
 
-internal readonly record struct PlanetView(Vector3 Position, Vector3 Forward, Vector3 Right, Vector3 Up, float Aspect, Matrix4x4 ViewProjection)
-{
-    private const float FieldOfView = 55f * MathF.PI / 180f;
-    private static readonly float HalfViewHeight = MathF.Tan(FieldOfView / 2);
-
-    public static PlanetView Create(Vector3 position, Vector3 target, Vector3 up, float aspect, float nearPlane)
-    {
-        Vector3 forward = Vector3.Normalize(target - position);
-        Vector3 right = Vector3.Normalize(Vector3.Cross(forward, up));
-        up = Vector3.Cross(right, forward);
-        Matrix4x4 view = Matrix4x4.CreateLookAt(position, target, up);
-        Matrix4x4 projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, aspect, nearPlane, 600f);
-        return new PlanetView(position, forward, right, up, aspect, view * projection);
-    }
-
-    public Vector3 RayDirection(Vector2 ndc) => Vector3.Normalize(Forward + Right * (ndc.X * HalfViewHeight * Aspect) + Up * (ndc.Y * HalfViewHeight));
-}
-
 internal sealed class PlanetCamera
 {
+    private const float FieldOfView = 55f * MathF.PI / 180f;
+    private const float FarPlane = 600f;
     private const float MinimumDistance = 2.2f;
     private const float MaximumDistance = 200f;
     private const float OrbitDistance = 140f;
@@ -102,7 +87,7 @@ internal sealed class PlanetCamera
         _target = point;
     }
 
-    public PlanetView CreateView(float aspect)
+    public Camera CreateView(float aspect)
     {
         float blend = Math.Clamp(MathF.Log(34f / Distance) / MathF.Log(34f / MinimumDistance), 0, 1);
         float tilt = (66f * MathF.PI / 180f) * blend * blend * (3 - 2 * blend);
@@ -121,6 +106,6 @@ internal sealed class PlanetCamera
 
         Altitude = radius - surfaceRadius;
         float near = Math.Clamp(Distance * 0.02f, 0.04f, 2f);
-        return PlanetView.Create(position, _target, up, aspect, near);
+        return Camera.CreatePerspective(position, _target, up, FieldOfView, aspect, near, FarPlane);
     }
 }

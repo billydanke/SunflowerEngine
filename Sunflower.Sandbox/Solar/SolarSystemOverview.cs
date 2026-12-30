@@ -19,6 +19,7 @@ internal sealed class SolarSystemOverview : IDisposable
     private bool _framingSystem = true;
     private readonly Dictionary<int, (PlanetSettings Settings, Mesh Mesh)> _previews = [];
     private Mesh? _ring;
+    private Material? _ringMaterial;
     private Mesh? _selectionRing;
     private SolarSystemEffects? _effects;
 
@@ -97,6 +98,7 @@ internal sealed class SolarSystemOverview : IDisposable
     public void Render(Renderer renderer, int clientWidth, int width, int height, Vector2? pick)
     {
         _ring ??= SystemGeometry.CreateOrbitRing(renderer);
+        _ringMaterial ??= renderer.CreateMaterial(state: new RenderState { DoubleSided = true });
         _selectionRing ??= SystemGeometry.CreateOrbitRing(renderer, innerRadius: 0.86f);
 
         float sidebarFraction = Math.Min(0.6f, (EditorOverlay.SystemPanelWidth(clientWidth) + 32f) / Math.Max(clientWidth, 1));
@@ -104,12 +106,11 @@ internal sealed class SolarSystemOverview : IDisposable
 
         if (pick is Vector2 ndc)
         {
-            Vector3 origin = Vector3.Transform(new Vector3(ndc, 0), view.InverseViewProjection);
-            PickPlanet(origin, view);
+            PickPlanet(view.Camera.GetRay(ndc), view);
         }
 
         _effects ??= new SolarSystemEffects(renderer);
-        _effects.BeginScene(renderer, width, height);
+        _effects.BeginScene(width, height);
 
         renderer.Clear(Background);
         float focusedPixels = _layout.Planets[_selectedIndex].PreviewRadius / view.UnitsPerPixel;
@@ -121,7 +122,7 @@ internal sealed class SolarSystemOverview : IDisposable
             float radius = view.DisplayRadius(planet.PreviewRadius);
             Matrix4x4 world = Matrix4x4.CreateScale(radius) * Matrix4x4.CreateTranslation(planet.Position);
             Vector3 light = Vector3.Normalize(Vector3.Normalize(-planet.Position) + view.Outward * 0.72f);
-            renderer.Draw(Preview(renderer, planet), world, view.ViewProjection, PreviewBrightness, light);
+            renderer.Draw(Preview(renderer, planet), renderer.DefaultMaterial, world, view.Camera, PreviewBrightness, light);
 
             // Orbit guides are useful at system scale and would otherwise obscure a close-up.
             if (guideOpacity <= 0)
@@ -130,21 +131,21 @@ internal sealed class SolarSystemOverview : IDisposable
             }
 
             Vector3 guideColor = Vector3.Lerp(Background, selected ? SelectedColor : RingColor, guideOpacity);
-            renderer.Draw(_ring, Matrix4x4.CreateScale(planet.OrbitRadius), view.ViewProjection,
+            renderer.Draw(_ring, _ringMaterial, Matrix4x4.CreateScale(planet.OrbitRadius), view.Camera,
                 guideColor, Vector3.UnitY);
             if (selected)
             {
                 Matrix4x4 target = Matrix4x4.CreateScale(radius * 1.6f) * Matrix4x4.CreateTranslation(planet.Position);
-                renderer.Draw(_selectionRing, target, view.ViewProjection, guideColor, Vector3.UnitY);
+                renderer.Draw(_selectionRing, _ringMaterial, target, view.Camera, guideColor, Vector3.UnitY);
             }
         }
 
-        _effects.Composite(renderer, view, _layout.Planets);
+        _effects.Composite(view, _layout.Planets);
     }
 
-    private void PickPlanet(Vector3 origin, SolarView view)
+    private void PickPlanet(Ray ray, SolarView view)
     {
-        Vector3 direction = -view.Outward;
+        var (origin, direction) = ray;
         float nearest = RayDistance(origin, direction, Vector3.Zero, SolarSystemLayout.StarRadius);
         int selected = -1;
         for (int i = 0; i < _layout.Planets.Count; i++)

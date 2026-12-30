@@ -3,20 +3,18 @@ using System.Globalization;
 
 namespace Sunflower.Sandbox;
 
-internal sealed class BenchmarkCapture(bool moving)
+internal sealed class BenchmarkCapture(string label)
 {
-    public const int Width = 2560;
-    public const int Height = 1440;
     private static readonly TimeSpan Warmup = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan Sampling = TimeSpan.FromSeconds(4);
 
     private readonly List<double> _frameTimes = new(2048);
     private readonly List<double> _gpuTimes = new(2048);
+    private readonly List<double> _cpuTimes = new(2048);
     private long? _started;
     private long _previousFrameStart;
     private long _firstMeasuredFrame = long.MaxValue;
 
-    public bool Moving { get; } = moving;
     public bool Completed { get; private set; }
 
     public bool ObserveFrameStart(long frame, long timestamp)
@@ -48,6 +46,15 @@ internal sealed class BenchmarkCapture(bool moving)
         }
     }
 
+    /// <summary>Records the time the application thread spent submitting the scene.</summary>
+    public void ObserveCpuTime(long frame, double milliseconds)
+    {
+        if (frame >= _firstMeasuredFrame)
+        {
+            _cpuTimes.Add(milliseconds);
+        }
+    }
+
     public void Report(int drawCalls)
     {
         if (_frameTimes.Count == 0 || _gpuTimes.Count == 0)
@@ -55,16 +62,14 @@ internal sealed class BenchmarkCapture(bool moving)
             throw new InvalidOperationException("The benchmark finished without enough timing samples.");
         }
 
-        if (drawCalls != 1)
-        {
-            throw new InvalidOperationException($"Expected one scene draw call, but recorded {drawCalls}.");
-        }
-
-        string mode = Moving ? "Moving" : "Static";
-        Console.WriteLine(FormattableString.Invariant(
-            $"{mode} | {Width}x{Height} | {InstanceField.MaximumCount:N0} instances | {drawCalls} draw call | VSync off"));
+        Console.WriteLine(FormattableString.Invariant($"{label} | {drawCalls:N0} draw calls | VSync off"));
         PrintTimes("Frame", _frameTimes);
         PrintTimes("GPU scene", _gpuTimes);
+        if (_cpuTimes.Count > 0)
+        {
+            PrintTimes("CPU scene", _cpuTimes);
+        }
+
         Completed = true;
     }
 

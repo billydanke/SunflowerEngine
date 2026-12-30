@@ -15,12 +15,14 @@ internal sealed class PlanetTerrain
         (Vector3.UnitZ, Vector3.UnitX), (-Vector3.UnitZ, -Vector3.UnitX)
     ];
 
+    /// <summary>Every chunk of every planet has the same triangle layout.</summary>
+    public static uint[] ChunkIndices { get; } = CreateIndices(CellsPerChunk);
+
     public PlanetTerrain(PlanetSettings settings, CancellationToken cancellationToken = default)
     {
         var surface = new PlanetSurface(settings);
         Settings = settings;
         MaximumRadius = surface.MaximumRadius;
-        uint[] indices = CreateIndices(CellsPerChunk);
         var chunks = new List<TerrainChunk>(Faces.Length * ChunksPerEdge * ChunksPerEdge);
         foreach (var face in Faces)
         {
@@ -32,13 +34,13 @@ internal sealed class PlanetTerrain
                     const int stride = CellsPerChunk + 1;
                     var vertices = new Vertex[stride * stride];
                     FillVertices(vertices, surface, face, CellsPerChunk, CellsPerFace, column, row);
-                    chunks.Add(new TerrainChunk(vertices, indices));
+                    chunks.Add(new TerrainChunk(vertices, ChunkIndices));
                 }
             }
         }
 
         Chunks = chunks;
-        TriangleCount = chunks.Count * (indices.Length / 3);
+        TriangleCount = chunks.Count * (ChunkIndices.Length / 3);
     }
 
     public IReadOnlyList<TerrainChunk> Chunks { get; }

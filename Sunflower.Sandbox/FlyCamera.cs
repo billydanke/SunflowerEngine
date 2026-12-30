@@ -1,5 +1,6 @@
 using System.Numerics;
 using Silk.NET.Input;
+using Sunflower.Engine.Graphics;
 
 namespace Sunflower.Sandbox;
 
@@ -28,7 +29,8 @@ internal sealed class FlyCamera(IKeyboard keyboard, IMouse mouse)
 
         Vector3 forward = Forward;
         Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
-        Vector3 movement = forward * Axis(Key.W, Key.S)
+        Vector3 movement =
+            forward * Axis(Key.W, Key.S)
             + right * Axis(Key.D, Key.A)
             + Vector3.UnitY * Axis(Key.Space, Key.ControlLeft);
 
@@ -38,18 +40,11 @@ internal sealed class FlyCamera(IKeyboard keyboard, IMouse mouse)
         }
     }
 
-    public Matrix4x4 GetViewProjection(float aspectRatio)
-    {
-        var view = Matrix4x4.CreateLookAt(_position, _position + Forward, Vector3.UnitY);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, aspectRatio, 0.05f, _farPlane);
-        return view * projection;
-    }
+    public Camera CreateView(float aspectRatio) => Camera.CreatePerspective(_position, _position + Forward, Vector3.UnitY, MathF.PI / 3, aspectRatio, 0.05f, _farPlane);
 
     public void Reset(float fieldExtent)
     {
-        _position = fieldExtent == 0
-            ? new Vector3(0, 0.65f, 4)
-            : new Vector3(0, fieldExtent * 0.66f, fieldExtent * 0.82f);
+        _position = fieldExtent == 0 ? new Vector3(0, 0.65f, 4) : new Vector3(0, fieldExtent * 0.66f, fieldExtent * 0.82f);
         _yaw = 0;
         _pitch = -MathF.Atan2(_position.Y, _position.Z);
         _moveSpeed = Math.Max(DefaultMoveSpeed, fieldExtent * 0.25f);
@@ -76,6 +71,5 @@ internal sealed class FlyCamera(IKeyboard keyboard, IMouse mouse)
         }
     }
 
-    private float Axis(Key positive, Key negative) =>
-        (keyboard.IsKeyPressed(positive) ? 1f : 0f) - (keyboard.IsKeyPressed(negative) ? 1f : 0f);
+    private float Axis(Key positive, Key negative) => (keyboard.IsKeyPressed(positive) ? 1f : 0f) - (keyboard.IsKeyPressed(negative) ? 1f : 0f);
 }

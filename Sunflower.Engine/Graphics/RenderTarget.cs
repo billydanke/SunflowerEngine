@@ -58,7 +58,7 @@ public sealed class RenderTarget : IDisposable
     public int Width { get; }
     public int Height { get; }
 
-    public void BindTextures(uint colorUnit, uint depthUnit)
+    internal void BindTextures(uint colorUnit, uint depthUnit)
     {
         ObjectDisposedException.ThrowIf(_framebuffer == 0, this);
         if (!_sampleable) throw new InvalidOperationException("This render target does not have texture attachments.");

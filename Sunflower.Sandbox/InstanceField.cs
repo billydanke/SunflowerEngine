@@ -1,4 +1,5 @@
 using System.Numerics;
+using Sunflower.Engine.Graphics;
 
 namespace Sunflower.Sandbox;
 
@@ -7,13 +8,13 @@ internal sealed class InstanceField
     public const int MaximumCount = 100_000;
     private const float Spacing = 1.6f;
     private const float RestHeight = 0.5f;
-    private readonly Matrix4x4[] _transforms = new Matrix4x4[MaximumCount];
+    private readonly MeshInstance[] _instances = new MeshInstance[MaximumCount];
     private int _columns;
     private int _rows;
 
     public int Count { get; private set; }
     public float Extent => _columns * Spacing;
-    public ReadOnlySpan<Matrix4x4> Transforms => _transforms.AsSpan(0, Count);
+    public ReadOnlySpan<MeshInstance> Instances => _instances.AsSpan(0, Count);
 
     public void SetCount(int count)
     {
@@ -27,7 +28,7 @@ internal sealed class InstanceField
             int row = index / _columns;
             float x = (column - (_columns - 1) * 0.5f) * Spacing;
             float z = (row - (_rows - 1) * 0.5f) * Spacing;
-            _transforms[index] = Matrix4x4.CreateTranslation(x, RestHeight, z);
+            _instances[index] = new MeshInstance(new Vector3(x, RestHeight, z));
         }
     }
 
@@ -40,7 +41,7 @@ internal sealed class InstanceField
             int end = Math.Min(start + _columns, Count);
             for (int index = start; index < end; index++)
             {
-                _transforms[index].M42 = height;
+                _instances[index].Position.Y = height;
             }
         }
     }

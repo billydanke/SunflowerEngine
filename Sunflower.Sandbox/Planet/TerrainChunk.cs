@@ -7,24 +7,13 @@ internal readonly record struct SurfaceHit(Vector3 Position, Vector3 Normal);
 
 internal sealed class TerrainChunk
 {
-    private readonly Vector3 _center;
-    private readonly float _radiusSquared;
+    private readonly BoundingSphere _bounds;
 
     public TerrainChunk(Vertex[] vertices, uint[] indices)
     {
         Vertices = vertices;
         Indices = indices;
-
-        Vector3 minimum = vertices[0].Position;
-        Vector3 maximum = minimum;
-        foreach (var vertex in vertices)
-        {
-            minimum = Vector3.Min(minimum, vertex.Position);
-            maximum = Vector3.Max(maximum, vertex.Position);
-        }
-
-        _center = (minimum + maximum) * 0.5f;
-        _radiusSquared = Vector3.DistanceSquared(_center, maximum) + 0.001f;
+        _bounds = BoundingSphere.FromVertices(vertices);
     }
 
     public Vertex[] Vertices { get; }
@@ -33,9 +22,9 @@ internal sealed class TerrainChunk
     public bool TryPick(Vector3 origin, Vector3 direction, ref float nearest, out SurfaceHit hit)
     {
         hit = default;
-        Vector3 toCenter = _center - origin;
+        Vector3 toCenter = _bounds.Center - origin;
         float alongRay = Math.Clamp(Vector3.Dot(toCenter, direction), 0, nearest);
-        if (Vector3.DistanceSquared(toCenter, direction * alongRay) > _radiusSquared)
+        if (Vector3.DistanceSquared(toCenter, direction * alongRay) > _bounds.Radius * _bounds.Radius + 0.001f)
         {
             return false;
         }

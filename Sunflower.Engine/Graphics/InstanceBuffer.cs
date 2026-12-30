@@ -1,4 +1,3 @@
-using System.Numerics;
 using Silk.NET.OpenGL;
 
 namespace Sunflower.Engine.Graphics;
@@ -16,14 +15,14 @@ public sealed class InstanceBuffer : IDisposable
 
     public int Count { get; private set; }
 
-    public void SetTransforms(ReadOnlySpan<Matrix4x4> transforms, bool streaming = false)
+    public void SetInstances(ReadOnlySpan<MeshInstance> instances, bool streaming = false)
     {
         ObjectDisposedException.ThrowIf(_handle == 0, this);
         _gl.BindBuffer(BufferTargetARB.ShaderStorageBuffer, _handle);
 
         // Replacing the store lets the driver keep in-flight frames on their previous storage.
-        _gl.BufferData(BufferTargetARB.ShaderStorageBuffer, transforms, streaming ? BufferUsageARB.StreamDraw : BufferUsageARB.StaticDraw);
-        Count = transforms.Length;
+        _gl.BufferData(BufferTargetARB.ShaderStorageBuffer, instances, streaming ? BufferUsageARB.StreamDraw : BufferUsageARB.StaticDraw);
+        Count = instances.Length;
     }
 
     internal void Bind() => _gl.BindBufferBase(BufferTargetARB.ShaderStorageBuffer, 0, _handle);

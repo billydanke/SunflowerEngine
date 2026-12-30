@@ -2,27 +2,31 @@ using Silk.NET.Input;
 using Silk.NET.Maths;
 using Silk.NET.OpenGL;
 using Silk.NET.Windowing;
+using Sunflower.Engine.Diagnostics;
 using Sunflower.Engine.Graphics;
 
 namespace Sunflower.Engine;
 
 public abstract class Application
 {
-    private const double FixedStep = 1.0 / 60.0;
-    private const double MaximumFrameTime = 0.1;
     private IWindow? _window;
+    private FixedTimestep? _timestep;
 
-    public void Run(string title, int width = 1280, int height = 720, bool vSync = true)
+    public void Run(ApplicationOptions settings)
     {
         if (_window is not null) throw new InvalidOperationException("This application is already running.");
 
+        _timestep = new FixedTimestep(settings.TickRate);
+
         var options = WindowOptions.Default;
-        options.Title = title;
-        options.Size = new Vector2D<int>(width, height);
+        options.Title = settings.Title;
+        options.Size = new Vector2D<int>(settings.Width, settings.Height);
         options.WindowBorder = WindowBorder.Resizable;
-        options.VSync = vSync;
+        options.VSync = settings.VSync;
         options.PreferredDepthBufferBits = 24;
-        options.API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(4, 6));
+        var flags = ContextFlags.ForwardCompatible;
+        if (settings.GraphicsDebugging) flags |= ContextFlags.Debug;
+        options.API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, flags, new APIVersion(4, 6));
 
         using var window = Window.Create(options);
         _window = window;
@@ -33,15 +37,16 @@ public abstract class Application
 
             using var input = window.CreateInput();
             using var gl = GL.GetApi(window);
+            using var debug = settings.GraphicsDebugging ? new GraphicsDebug(gl) : null;
             using var renderer = new Renderer(gl);
 
-            Console.WriteLine($"OpenGL {gl.GetStringS(StringName.Version)}");
-            Console.WriteLine($"GPU: {gl.GetStringS(StringName.Renderer)}");
+            Log.Info($"OpenGL {gl.GetStringS(StringName.Version)}");
+            Log.Info($"GPU: {gl.GetStringS(StringName.Renderer)}");
 
             try
             {
                 OnInitialize(renderer, input);
-                RunLoop(window, renderer);
+                RunLoop(window, renderer, _timestep);
             }
             finally
             {
@@ -60,6 +65,12 @@ public abstract class Application
     protected bool VSync { get => _window!.VSync; set => _window!.VSync = value; }
 
     protected void SetWindowTitle(string title) => _window!.Title = title;
+
+    /// <summary>CPU time for each stage of the loop. Add scopes of your own from the application thread.</summary>
+    protected CpuProfiler Profiler { get; } = new CpuProfiler();
+
+    /// <summary>Total seconds the simulation skipped because frames took too long.</summary>
+    protected double DroppedTime => _timestep?.DroppedTime ?? 0;
 
     protected IView View => _window!;
 
@@ -83,21 +94,23 @@ public abstract class Application
         }
     }
 
-    private void RunLoop(IWindow window, Renderer renderer)
+    private void RunLoop(IWindow window, Renderer renderer, FixedTimestep timestep)
     {
-        double accumulator = 0;
-
         void Update(double elapsed)
         {
-            // Bound catch-up work after a stall such as resizing or a debugger pause.
-            double delta = Math.Min(elapsed, MaximumFrameTime);
-            OnUpdate((float)delta);
-            accumulator += delta;
-
-            while (!window.IsClosing && accumulator >= FixedStep)
+            Profiler.CompleteFrame();
+            double delta = timestep.Advance(elapsed);
+            using (Profiler.Measure("Update"))
             {
-                OnFixedUpdate((float)FixedStep);
-                accumulator -= FixedStep;
+                OnUpdate((float)delta);
+            }
+
+            using (Profiler.Measure("Fixed update"))
+            {
+                while (!window.IsClosing && timestep.TryStep())
+                {
+                    OnFixedUpdate((float)timestep.Step);
+                }
             }
         }
 
@@ -107,8 +120,15 @@ public abstract class Application
             if (size.X <= 0 || size.Y <= 0) return;
 
             renderer.Resize(size.X, size.Y);
-            renderer.BeginFrame();
-            OnRender(renderer, (float)(accumulator / FixedStep));
+            using (Profiler.Measure("Upload"))
+            {
+                renderer.BeginFrame();
+            }
+
+            using (Profiler.Measure("Render"))
+            {
+                OnRender(renderer, timestep.Interpolation);
+            }
         }
 
         window.Update += Update;

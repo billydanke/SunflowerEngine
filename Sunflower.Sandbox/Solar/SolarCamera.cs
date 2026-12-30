@@ -1,10 +1,13 @@
 using System.Numerics;
+using Sunflower.Engine.Graphics;
 
 namespace Sunflower.Sandbox.Solar;
 
-internal readonly record struct SolarView(
-    Matrix4x4 ViewProjection, Matrix4x4 InverseViewProjection, Vector3 Outward, float DepthSpan, float UnitsPerPixel)
+internal readonly record struct SolarView(Camera Camera, float DepthSpan, float UnitsPerPixel)
 {
+    /// <summary>The direction from the scene toward the camera.</summary>
+    public Vector3 Outward => -Camera.Forward;
+
     public float DisplayRadius(float previewRadius) => Math.Max(previewRadius, 5.8f * UnitsPerPixel);
 }
 
@@ -70,18 +73,11 @@ internal sealed class SolarCamera
         float distance = _extent * 3;
         const float near = 1;
         float far = distance * 2;
-        var view = Matrix4x4.CreateLookAt(_target + outward * distance, _target, up);
 
         float halfHeight = MathF.Exp(_logHeight) / Math.Min(1, aspect * (1 - sidebarFraction));
         float halfWidth = halfHeight * aspect;
-        Matrix4x4 projection = Matrix4x4.CreateOrthographic(2 * halfWidth, 2 * halfHeight, near, far) *
-            Matrix4x4.CreateTranslation(sidebarFraction, 0, 0);
-        Matrix4x4 viewProjection = view * projection;
-        if (!Matrix4x4.Invert(viewProjection, out var inverse))
-        {
-            throw new InvalidOperationException("The solar system camera requires an invertible projection.");
-        }
+        var camera = Camera.CreateOrthographic(_target + outward * distance, _target, up, 2 * halfWidth, 2 * halfHeight, near, far, offset: new Vector2(sidebarFraction, 0));
 
-        return new SolarView(viewProjection, inverse, outward, far - near, 2 * halfWidth / Math.Max(clientWidth, 1));
+        return new SolarView(camera, far - near, 2 * halfWidth / Math.Max(clientWidth, 1));
     }
 }

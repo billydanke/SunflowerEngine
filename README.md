@@ -4,6 +4,18 @@
 
 This is the base 3D rendering engine used for (ideally) a planetary RTS and likely more projects down the road.
 
+## Engine features
+
+- **Main loop:** a fixed tick rate set through `ApplicationOptions`. `DroppedTime` reports any simulation time lost to slow frames.
+- **Diagnostics:** `Log`, named CPU timings through `Profiler`, GPU timers, and OpenGL driver messages when `GraphicsDebugging` is on. The Sandbox turns that on in Debug builds.
+- **Camera:** perspective and orthographic views with picking rays. Single draws outside the view are skipped. Instanced draws are not culled yet.
+- **Materials:** a shader, textures and render state. Back faces are hidden unless a material is double sided.
+- **Full-screen passes:** draw a scene off screen, then redraw it through a fragment shader.
+- **Instancing:** position, rotation, uniform scale and color in 32 bytes per instance.
+- **Mesh uploads:** `UploadMeshes` spreads large batches over several frames within `UploadBudget`.
+
+Run the tests with `dotnet test`. The renderer tests need an OpenGL 4.6 driver.
+
 ## Example Base Cube Sandbox
 
 Open `SunflowerEngine.slnx` and run `Sunflower.Sandbox` with .NET 10 and an OpenGL 4.6 driver.
@@ -78,3 +90,11 @@ One run on Intel Iris Xe Graphics with OpenGL driver 30.0.101.2079.
 | --- | ---: | ---: | ---: | ---: |
 | Static | 3.64 ms | 4.29 ms | 3.26 ms | 3.92 ms |
 | Moving | 5.16 ms | 6.34 ms | 4.69 ms | 5.76 ms |
+
+## Planet benchmark
+
+```powershell
+dotnet run --project Sunflower.Sandbox -c Release -- --benchmark-planet
+```
+
+This times the default planet at 1280 × 720 from orbit and from close to the surface. It also reports CPU submission time, skipped draws and the average time for each stage of the main loop.
