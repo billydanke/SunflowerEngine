@@ -3,6 +3,7 @@ using System.Numerics;
 using Silk.NET.Input;
 using Sunflower.Engine;
 using Sunflower.Engine.Graphics;
+using Sunflower.Planets.Rendering;
 
 namespace Sunflower.Sandbox.Planet;
 

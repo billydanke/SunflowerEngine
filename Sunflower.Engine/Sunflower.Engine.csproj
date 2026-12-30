@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Sunflower.Engine.Tests" />
+    <InternalsVisibleTo Include="Sunflower.Tests" />
   </ItemGroup>
 
 </Project>

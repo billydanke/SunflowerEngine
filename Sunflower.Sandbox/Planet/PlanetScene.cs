@@ -1,5 +1,7 @@
 using System.Numerics;
 using Sunflower.Engine.Graphics;
+using Sunflower.Planets;
+using Sunflower.Planets.Rendering;
 
 namespace Sunflower.Sandbox.Planet;
 
@@ -8,20 +10,17 @@ internal sealed class PlanetScene(PlanetDefinition definition, Vector3 sunDirect
     private static readonly Vector3 Background = new(0.025f, 0.045f, 0.085f);
     private readonly PlanetTerrainBuild _build = new(definition.Terrain);
 
-    private List<Mesh> _terrainMeshes = [];
-    private PlanetTerrain? _terrain;
-    private MeshUpload? _pendingUpload;
-    private PlanetTerrain? _pendingTerrain;
-    private IndexBuffer? _chunkIndices;
-    private PlanetCamera? _camera;
-    private SurfaceHit? _marker;
+    private PlanetRenderer? _planet;
+    private PlanetSettings? _uploading;
+    private PlanetOrbitCamera? _camera;
+    private SurfacePoint? _marker;
     private Mesh? _pin;
 
     public PlanetDefinition Definition => definition;
-    public PlanetSettings? Applied => _terrain?.Settings;
+    public PlanetSettings? Applied { get; private set; }
     public string? Error => _build.Error;
     public float Altitude => _camera?.Altitude ?? 0;
-    public int TriangleCount => _terrain?.TriangleCount ?? 0;
+    public int TriangleCount => _planet?.Terrain?.TriangleCount ?? 0;
 
     public void Edit(PlanetSettings settings, AtmosphereSettings atmosphere)
     {
@@ -32,7 +31,7 @@ internal sealed class PlanetScene(PlanetDefinition definition, Vector3 sunDirect
 
     public void Update(float deltaTime, Vector2 orbit)
     {
-        if (_camera is not PlanetCamera camera)
+        if (_camera is not PlanetOrbitCamera camera)
         {
             return;
         }
@@ -51,7 +50,7 @@ internal sealed class PlanetScene(PlanetDefinition definition, Vector3 sunDirect
 
     public void FocusMarker()
     {
-        if (_marker is SurfaceHit marker)
+        if (_marker is SurfacePoint marker)
         {
             _camera?.Focus(marker.Position);
         }
@@ -59,18 +58,16 @@ internal sealed class PlanetScene(PlanetDefinition definition, Vector3 sunDirect
 
     public void Render(Renderer renderer, PlanetAtmosphere atmosphere, int width, int height, Vector2? pick)
     {
-        if (_pendingUpload is { IsCompleted: true } upload)
-        {
-            FinishUpload(renderer, upload, _pendingTerrain!);
-        }
+        ShowReplacement(renderer);
 
         // Terrain that is still uploading counts as applied, otherwise it would be built again.
-        if (_build.Poll(_pendingTerrain?.Settings ?? Applied) is PlanetTerrain replacement)
+        if (_build.Poll(_uploading ?? Applied) is BuiltPlanet replacement)
         {
-            StartUpload(renderer, replacement);
+            _planet!.SetPlanet(replacement.Mesh);
+            _uploading = replacement.Settings;
         }
 
-        if (_camera is not PlanetCamera camera || _terrain is not PlanetTerrain terrain)
+        if (_camera is not PlanetOrbitCamera camera || _planet?.Terrain is not PlanetTerrain terrain)
         {
             renderer.Clear(Background);
             return;
@@ -90,12 +87,9 @@ internal sealed class PlanetScene(PlanetDefinition definition, Vector3 sunDirect
         }
 
         renderer.Clear(Background);
-        foreach (var mesh in _terrainMeshes)
-        {
-            renderer.Draw(mesh, renderer.DefaultMaterial, Matrix4x4.Identity, view, Vector3.One, sunDirection);
-        }
+        _planet.Draw(renderer.DefaultMaterial, Matrix4x4.Identity, view, sunDirection);
 
-        if (_marker is SurfaceHit marker)
+        if (_marker is SurfacePoint marker)
         {
             _pin ??= CubeGeometry.Create(renderer);
             DrawMarker(renderer, view, marker);
@@ -107,49 +101,35 @@ internal sealed class PlanetScene(PlanetDefinition definition, Vector3 sunDirect
         }
     }
 
-    private void StartUpload(Renderer renderer, PlanetTerrain terrain)
+    private void ShowReplacement(Renderer renderer)
     {
-        _chunkIndices ??= renderer.CreateIndexBuffer(PlanetTerrain.ChunkIndices);
-        _pendingUpload?.Dispose();
-        _pendingUpload = renderer.UploadMeshes([.. terrain.Chunks.Select(chunk => chunk.Vertices)], _chunkIndices);
-        _pendingTerrain = terrain;
-    }
-
-    private void FinishUpload(Renderer renderer, MeshUpload upload, PlanetTerrain replacement)
-    {
-        _pendingUpload = null;
-        _pendingTerrain = null;
-        SurfaceHit? marker;
-        List<Mesh> meshes;
+        _planet ??= new PlanetRenderer(renderer);
         try
         {
-            marker = definition.MarkerDirection is Vector3 radial ? replacement.GetSurface(radial) : null;
-            renderer.CheckGraphicsErrors();
-            meshes = upload.TakeMeshes();
+            if (!_planet.Update()) return;
         }
         catch (Exception exception)
         {
-            upload.Dispose();
+            _uploading = null;
             _build.ReportError(exception);
             return;
         }
 
+        PlanetTerrain terrain = _planet.Terrain!;
+        Applied = _uploading;
+        _uploading = null;
+        _marker = definition.MarkerDirection is Vector3 radial ? terrain.GetSurface(radial) : null;
         if (_camera is null)
         {
-            _camera = new PlanetCamera(replacement, initialRadial);
+            _camera = new PlanetOrbitCamera(terrain, initialRadial);
         }
         else
         {
-            _camera.SetTerrain(replacement);
+            _camera.SetTerrain(terrain);
         }
-
-        DisposeTerrainMeshes();
-        _terrain = replacement;
-        _terrainMeshes = meshes;
-        _marker = marker;
     }
 
-    private void DrawMarker(Renderer renderer, Camera view, SurfaceHit marker)
+    private void DrawMarker(Renderer renderer, Camera view, SurfacePoint marker)
     {
         float size = Math.Clamp(Vector3.Distance(marker.Position, view.Position) * 0.024f, 0.18f, 3.4f);
         Vector3 reference = MathF.Abs(marker.Normal.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX;
@@ -164,22 +144,10 @@ internal sealed class PlanetScene(PlanetDefinition definition, Vector3 sunDirect
         renderer.Draw(_pin!, renderer.DefaultMaterial, cap, view, new Vector3(1, 0.36f, 0.10f), sunDirection);
     }
 
-    private void DisposeTerrainMeshes()
-    {
-        foreach (var mesh in _terrainMeshes)
-        {
-            mesh.Dispose();
-        }
-
-        _terrainMeshes = [];
-    }
-
     public void Dispose()
     {
         _build.Dispose();
         _pin?.Dispose();
-        _pendingUpload?.Dispose();
-        DisposeTerrainMeshes();
-        _chunkIndices?.Dispose();
+        _planet?.Dispose();
     }
 }

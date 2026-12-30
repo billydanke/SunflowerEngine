@@ -1,9 +1,11 @@
 using System.Numerics;
-using Sunflower.Engine.Graphics;
+using Sunflower.Planets;
+using Sunflower.Planets.Rendering;
 
 namespace Sunflower.Sandbox.Planet;
 
-internal sealed class PlanetSurface(PlanetSettings settings)
+/// <summary>The sample recipe for a planet: noise for the shape and height bands for the colors.</summary>
+internal sealed class PlanetSurface(PlanetSettings settings) : IHeightSource, IPlanetPalette
 {
     public const float Radius = 64f;
     public static readonly Vector3 Landmark = Vector3.Normalize(new Vector3(0.14f, 0.28f, 1));
@@ -13,36 +15,22 @@ internal sealed class PlanetSurface(PlanetSettings settings)
     private static readonly Vector3 Rock = new Vector3(0.60f, 0.46f, 0.31f);
     private static readonly Vector3 Snow = new Vector3(0.91f, 0.93f, 0.88f);
 
-    public float MaximumRadius => Radius + 1f + 7f * settings.MountainHeight + 0.65f * settings.Roughness;
-
-    public Vertex Sample(Vector3 direction)
+    /// <summary>Builds everything needed to simulate and draw the planet.</summary>
+    public static PlanetMesh Build(PlanetSettings settings, CancellationToken cancellationToken = default)
     {
-        float height = Height(direction);
-
-        Vector3 reference = MathF.Abs(direction.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX;
-        Vector3 tangent = Vector3.Normalize(Vector3.Cross(reference, direction));
-        Vector3 bitangent = Vector3.Cross(direction, tangent);
-
-        const float step = 0.002f;
-        
-        Vector3 alongTangent = Position(direction + tangent * step) - Position(direction - tangent * step);
-        Vector3 alongBitangent = Position(direction + bitangent * step) - Position(direction - bitangent * step);
-        Vector3 normal = Vector3.Normalize(Vector3.Cross(alongTangent, alongBitangent));
-
-        Vector3 color = Vector3.Lerp(Lowlands, Grass, SmoothStep(0.7f, 1.8f, height));
-        color = Vector3.Lerp(color, Rock, SmoothStep(2f, 3.7f, height));
-        color = Vector3.Lerp(color, Snow, SmoothStep(settings.SnowLine, settings.SnowLine + 1.5f, height));
-
-        return new Vertex(direction * (Radius + height), normal, color);
+        var surface = new PlanetSurface(settings);
+        var terrain = new PlanetTerrain(surface, Radius, cancellationToken: cancellationToken);
+        return PlanetMesh.Create(terrain, surface, surface, cancellationToken);
     }
 
-    private Vector3 Position(Vector3 direction)
+    /// <summary>Builds a coarse planet for viewing from far away.</summary>
+    public static PlanetMesh BuildPreview(PlanetSettings settings)
     {
-        direction = Vector3.Normalize(direction);
-        return direction * (Radius + Height(direction));
+        var surface = new PlanetSurface(settings);
+        return PlanetMesh.Create(new PlanetTerrain(surface, Radius, chunksPerEdge: 1, cellsPerChunk: 40), surface, surface);
     }
 
-    private float Height(Vector3 direction)
+    public float GetHeight(Vector3 direction)
     {
         float continent = Noise(direction * 2.7f);
         float hills = Noise(direction * 9f + new Vector3(7, 11, 19));
@@ -52,6 +40,13 @@ internal sealed class PlanetSurface(PlanetSettings settings)
 
         float relief = highlands * (0.65f + 2.35f * hills) + 4f * summit;
         return 0.20f + relief * settings.MountainHeight + 0.65f * detail * settings.Roughness;
+    }
+
+    public Vector3 GetColor(Vector3 direction, float height)
+    {
+        Vector3 color = Vector3.Lerp(Lowlands, Grass, SmoothStep(0.7f, 1.8f, height));
+        color = Vector3.Lerp(color, Rock, SmoothStep(2f, 3.7f, height));
+        return Vector3.Lerp(color, Snow, SmoothStep(settings.SnowLine, settings.SnowLine + 1.5f, height));
     }
 
     private float Noise(Vector3 point)

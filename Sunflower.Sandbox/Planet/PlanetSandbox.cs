@@ -3,6 +3,7 @@ using ImGuiNET;
 using Silk.NET.Input;
 using Sunflower.Engine;
 using Sunflower.Engine.Graphics;
+using Sunflower.Planets.Rendering;
 using Sunflower.Sandbox.Solar;
 
 namespace Sunflower.Sandbox.Planet;
@@ -80,6 +81,12 @@ internal sealed class PlanetSandbox(int? systemSeed = null) : Application
         }
     }
 
+    protected override void OnFixedUpdate(float fixedDeltaTime)
+    {
+        // Planets wait while one of them is being edited, so its sunlight stays put.
+        if (_planet is null) _overview!.Advance(fixedDeltaTime);
+    }
+
     protected override void OnRender(Renderer renderer, float interpolation)
     {
         Vector2? pick = TakePick();
@@ -112,7 +119,7 @@ internal sealed class PlanetSandbox(int? systemSeed = null) : Application
         else
         {
             var framebuffer = View.FramebufferSize;
-            _overview!.Render(renderer, ClientSize.X, framebuffer.X, framebuffer.Y, pick);
+            _overview!.Render(renderer, ClientSize.X, framebuffer.X, framebuffer.Y, pick, interpolation);
 
             OrbitingPlanet? selected = null;
             if (_overlay!.Begin("Solar System", system: true))
@@ -131,7 +138,7 @@ internal sealed class PlanetSandbox(int? systemSeed = null) : Application
     private void OpenPlanet(OrbitingPlanet body)
     {
         ReleasePointer();
-        Vector3 sunDirection = Vector3.Normalize(-body.Position);
+        Vector3 sunDirection = Vector3.Normalize(-_overview!.GetPosition(body));
         Vector3 initialRadial = Vector3.Normalize(sunDirection + Vector3.UnitY * 0.45f);
         _planet = new PlanetScene(body.Definition, sunDirection, initialRadial);
         _editingPlanet = body;

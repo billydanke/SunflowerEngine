@@ -1,14 +1,12 @@
-using System.Numerics;
+using Sunflower.Planets;
+using Sunflower.Planets.Rendering;
 using Sunflower.Sandbox.Planet;
 
 namespace Sunflower.Sandbox.Solar;
 
-internal sealed record OrbitingPlanet(int Number, float OrbitRadius, float StartingAngle, float PreviewRadius,
-    PlanetDefinition Definition)
+internal sealed record OrbitingPlanet(int Number, Orbit Orbit, float PreviewRadius, PlanetDefinition Definition)
 {
     public string Name => $"Planet {Number}";
-    public Vector3 Position { get; } = new(
-        OrbitRadius * MathF.Cos(StartingAngle), 0, OrbitRadius * MathF.Sin(StartingAngle));
 }
 
 internal sealed class SolarSystemLayout(int seed, IReadOnlyList<OrbitingPlanet> planets)
@@ -18,7 +16,7 @@ internal sealed class SolarSystemLayout(int seed, IReadOnlyList<OrbitingPlanet> 
 
     public int Seed { get; } = seed;
     public IReadOnlyList<OrbitingPlanet> Planets { get; } = planets;
-    public float Extent => Planets[^1].OrbitRadius + 9f;
+    public float Extent => Planets[^1].Orbit.Radius + 9f;
 
     public static SolarSystemLayout Generate(int seed)
     {
@@ -43,10 +41,13 @@ internal sealed class SolarSystemLayout(int seed, IReadOnlyList<OrbitingPlanet> 
             var atmosphere = new AtmosphereSettings(true,
                 7f + 5.5f * random.NextSingle(),
                 0.85f + 0.55f * random.NextSingle());
-            bodies[i] = new OrbitingPlanet(i + 1, orbit, MathF.Tau * random.NextSingle(),
+            bodies[i] = new OrbitingPlanet(i + 1, new Orbit(orbit, GetPeriod(orbit), MathF.Tau * random.NextSingle()),
                 2.2f + 2.4f * random.NextSingle(), new PlanetDefinition(terrain, atmosphere));
         }
 
         return new SolarSystemLayout(seed, bodies);
     }
+
+    // Farther planets take longer, following Kepler's third law. The innermost take a few minutes.
+    private static float GetPeriod(float orbitRadius) => 180 * MathF.Pow(orbitRadius / 25, 1.5f);
 }

@@ -2,30 +2,23 @@ using System.Runtime.InteropServices;
 
 namespace Sunflower.Simulation;
 
-public readonly record struct PlanetBody(float Radius);
+/// <summary>Shared data that affects the simulation and therefore belongs in its checksum.</summary>
+public interface IHashedState
+{
+    void AddTo(ref StateHash hash);
+}
 
 /// <summary>All state that the simulation reads and changes. Only the thread running the tick may use it.</summary>
 public sealed class World
 {
-    private readonly PlanetBody[] _planets;
+    private readonly Dictionary<Type, object> _resources = [];
+    private readonly List<IHashedState> _hashedResources = [];
     private readonly Dictionary<Type, IComponentStore> _storesByType = [];
 
     // Keeps a fixed order for checksums.
     private readonly List<IComponentStore> _stores = [];
     private readonly List<int> _generations = [];
     private readonly Stack<int> _freeIndices = new();
-
-    public World(params ReadOnlySpan<PlanetBody> planets)
-    {
-        foreach (var planet in planets)
-        {
-            if (!float.IsFinite(planet.Radius) || planet.Radius <= 0) throw new ArgumentOutOfRangeException(nameof(planets), "A planet needs a positive radius.");
-        }
-
-        _planets = planets.ToArray();
-    }
-
-    public ReadOnlySpan<PlanetBody> Planets => _planets;
 
     public int EntityCount => _generations.Count - _freeIndices.Count;
 
@@ -42,6 +35,18 @@ public sealed class World
         _storesByType.TryGetValue(typeof(T), out var store)
             ? (ComponentStore<T>)store
             : throw new InvalidOperationException($"{typeof(T).Name} is not registered.");
+
+    /// <summary>Attaches data that systems and commands share, such as a map. Implement <see cref="IHashedState"/> to include it in checksums.</summary>
+    public void AddResource<T>(T resource) where T : class
+    {
+        _resources.Add(typeof(T), resource);
+        if (resource is IHashedState hashed) _hashedResources.Add(hashed);
+    }
+
+    public T Resource<T>() where T : class =>
+        _resources.TryGetValue(typeof(T), out var resource)
+            ? (T)resource
+            : throw new InvalidOperationException($"The world has no {typeof(T).Name}.");
 
     public Entity Create()
     {
@@ -73,7 +78,6 @@ public sealed class World
 
     internal void AddTo(ref StateHash hash)
     {
-        hash.Add<PlanetBody>(_planets);
         hash.Add<int>(CollectionsMarshal.AsSpan(_generations));
 
         // The order of free indices decides which one the next entity gets.
@@ -85,6 +89,11 @@ public sealed class World
         foreach (var store in _stores)
         {
             store.AddTo(ref hash);
+        }
+
+        foreach (var resource in _hashedResources)
+        {
+            resource.AddTo(ref hash);
         }
     }
 

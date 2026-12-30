@@ -40,6 +40,10 @@ try
             }
         }
     }
+    else if (args is ["--benchmark-simulation"])
+    {
+        return SimulationBenchmark.Run();
+    }
     else if (args is ["--simulation"])
     {
         new SimulationSandbox().Run(DemoOptions("Sunflower Sandbox | Simulation"));
@@ -63,7 +67,7 @@ try
     }
     else
     {
-        Console.Error.WriteLine("Usage: Sunflower.Sandbox [--planet | --system [seed] | --simulation | --benchmark | --benchmark-planet]");
+        Console.Error.WriteLine("Usage: Sunflower.Sandbox [--planet | --system [seed] | --simulation | --benchmark | --benchmark-planet | --benchmark-simulation]");
         return 2;
     }
     return 0;

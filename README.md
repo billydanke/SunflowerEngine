@@ -4,6 +4,18 @@
 
 This is the base 3D rendering engine used for (ideally) a planetary RTS and likely more projects down the road.
 
+## Projects
+
+| Project | Purpose |
+| --- | --- |
+| `Sunflower.Engine` | Window, rendering, camera and materials |
+| `Sunflower.Simulation` | Entities, ticks, commands, threads and replays. No graphics code |
+| `Sunflower.Planets` | Optional toolkit for games that take place on spheres |
+| `Sunflower.Sandbox` | Demos, benchmarks, sample units and a sample planet recipe |
+| `Sunflower.Tests` | All tests |
+
+The engine and the simulation don't know about each other or about planets.
+
 ## Engine features
 
 - **Main loop:** a fixed tick rate set through `ApplicationOptions`. `DroppedTime` reports any simulation time lost to slow frames.
@@ -24,18 +36,32 @@ Run the tests with `dotnet test`. The renderer tests need an OpenGL 4.6 driver.
 - **Ticks:** `GameSimulation` runs commands and then systems, 10 times per second by default. Players change the world only through commands.
 - **Threads:** `JobPool` splits a system's work across CPU cores. The result is the same for any number of threads.
 - **Real time:** `SimulationRunner` gives the simulation its own thread. If ticks take too long the game slows down and reports the lost time, while rendering continues.
-- **Snapshots:** `UnitSnapshotPublisher` hands the renderer a copy of the last two unit states to blend between.
+- **Snapshots:** `SnapshotBuffer` hands data to the renderer without either thread waiting.
+- **Shared data:** `World.AddResource` attaches data that systems share, such as a map.
+- **Nearby search:** `SpatialGrid` finds items around a point, on flat or curved worlds.
 - **Replays:** recorded commands lead to the same checksum on the same build and kind of machine.
 
-Units currently move in straight lines over smooth spheres. Terrain, pathfinding and collisions are not in place yet.
+## Planets
+
+The game supplies the shape through `IHeightSource` and the colors through `IPlanetPalette`. `Sunflower.Planets` does the rest:
+
+- **Terrain:** `PlanetTerrain` stores heights and returns the position, normal and slope of the ground in any direction. The result matches the drawn triangles exactly.
+- **Orbits:** `Orbit` and `PlanetSystem` place planets from the current time alone.
+- **Rendering:** `PlanetRenderer`, `PlanetAtmosphere` and `PlanetOrbitCamera` are in `Sunflower.Planets.Rendering`. Nothing outside that namespace uses graphics types, so a server can load the same terrain.
+
+`PlanetSurface` in the Sandbox is a sample recipe.
+
+## Simulation demo and benchmark
+
+The sample units follow the terrain in straight lines and search for enemies around them each tick. Pathfinding and collisions are not in place yet.
 
 To time ticks for 10,000 to 100,000 units without opening a window, run:
 
 ```powershell
-dotnet run --project Sunflower.Simulation.Benchmark -c Release
+dotnet run --project Sunflower.Sandbox -c Release -- --benchmark-simulation
 ```
 
-To see 10,000 units, select the **Simulation** launch profile or run:
+To see 10,000 units, which brighten when enemies are near, select the **Simulation** launch profile or run:
 
 ```powershell
 dotnet run --project Sunflower.Sandbox -- --simulation
@@ -102,6 +128,8 @@ dotnet run --project Sunflower.Sandbox -- --system 31415
 Each system seed generates a star and 3–8 planets, including their terrain, atmospheres, orbit distances, and starting angles. Enter a seed and choose **Generate System**, or choose **Randomize** to generate a new layout.
 
 Select a planet in the viewport or sidebar to center the camera on it. Right-drag or use `WASD` to orbit above, below, and around its orbital plane. Scroll to zoom, or use **Frame System** or `R` to bring the whole system into view. Generated planets start with visible atmospheres, and the central star has a warm halo.
+
+Planets move along their orbits. Clear **Planets orbit** to hold them still. They also wait while one of them is being edited.
 
 Choose **Edit Planet** to open the surface editor. The **Back to System** button and `Esc` return to the overview. Each planet keeps its edits and marker for the current session.
 

@@ -1,12 +1,15 @@
 using System.Diagnostics;
+using Sunflower.Planets.Rendering;
 
 namespace Sunflower.Sandbox.Planet;
+
+internal sealed record BuiltPlanet(PlanetSettings Settings, PlanetMesh Mesh);
 
 internal sealed class PlanetTerrainBuild(PlanetSettings initialSettings) : IDisposable
 {
     private static readonly TimeSpan EditDelay = TimeSpan.FromMilliseconds(120);
     private readonly CancellationTokenSource _shutdown = new();
-    private Task<PlanetTerrain>? _build;
+    private Task<BuiltPlanet>? _build;
     private PlanetSettings _buildingSettings;
     private long _requestedAt;
 
@@ -23,14 +26,14 @@ internal sealed class PlanetTerrainBuild(PlanetSettings initialSettings) : IDisp
         }
     }
 
-    public PlanetTerrain? Poll(PlanetSettings? applied)
+    public BuiltPlanet? Poll(PlanetSettings? applied)
     {
         if (_build is { IsCompleted: true } finished)
         {
             _build = null;
             try
             {
-                PlanetTerrain result = finished.GetAwaiter().GetResult();
+                BuiltPlanet result = finished.GetAwaiter().GetResult();
                 if (result.Settings == Requested && result.Settings != applied)
                 {
                     return result;
@@ -51,7 +54,7 @@ internal sealed class PlanetTerrainBuild(PlanetSettings initialSettings) : IDisp
             PlanetSettings settings = Requested;
             CancellationToken cancellation = _shutdown.Token;
             _buildingSettings = settings;
-            _build = Task.Run(() => new PlanetTerrain(settings, cancellation), cancellation);
+            _build = Task.Run(() => new BuiltPlanet(settings, PlanetSurface.Build(settings, cancellation)), cancellation);
         }
 
         return null;

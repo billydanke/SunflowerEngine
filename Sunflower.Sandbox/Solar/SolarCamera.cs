@@ -26,6 +26,13 @@ internal sealed class SolarCamera
 
     public void Focus(Vector3 position) => _desiredTarget = position;
 
+    /// <summary>Moves the view along with the planet it is focused on.</summary>
+    public void Follow(Vector3 movement)
+    {
+        _target += movement;
+        _desiredTarget += movement;
+    }
+
     public void FrameSystem(float extent, bool immediately = false)
     {
         _extent = extent;

@@ -1,6 +1,7 @@
 using System.Numerics;
 using ImGuiNET;
 using Sunflower.Engine.Graphics;
+using Sunflower.Planets;
 using Sunflower.Sandbox.Planet;
 
 namespace Sunflower.Sandbox.Solar;
@@ -17,6 +18,12 @@ internal sealed class SolarSystemOverview : IDisposable
     private int _draftSeed;
     private int _selectedIndex;
     private bool _framingSystem = true;
+    private bool _orbiting = true;
+
+    // Kept as a tick count so that long sessions don't accumulate rounding errors.
+    private long _ticks;
+    private double _tickLength;
+    private double _renderTime;
     private readonly Dictionary<int, (PlanetSettings Settings, Mesh Mesh)> _previews = [];
     private Mesh? _ring;
     private Material? _ringMaterial;
@@ -29,6 +36,16 @@ internal sealed class SolarSystemOverview : IDisposable
         _draftSeed = seed;
         _camera = new SolarCamera(_layout.Extent);
     }
+
+    /// <summary>Moves the planets by one tick.</summary>
+    public void Advance(float deltaTime)
+    {
+        _tickLength = deltaTime;
+        if (_orbiting) _ticks++;
+    }
+
+    /// <summary>Returns where a planet was last drawn.</summary>
+    public Vector3 GetPosition(OrbitingPlanet planet) => planet.Orbit.GetPosition(_renderTime);
 
     public void Update(float deltaTime, Vector2 orbit) => _camera.Update(deltaTime, orbit);
 
@@ -52,7 +69,7 @@ internal sealed class SolarSystemOverview : IDisposable
     {
         _selectedIndex = index;
         _framingSystem = false;
-        _camera.Focus(_layout.Planets[index].Position);
+        _camera.Focus(GetPosition(_layout.Planets[index]));
     }
 
     public OrbitingPlanet? DrawPanel()
@@ -78,7 +95,7 @@ internal sealed class SolarSystemOverview : IDisposable
         for (int i = 0; i < _layout.Planets.Count; i++)
         {
             OrbitingPlanet planet = _layout.Planets[i];
-            if (ImGui.Selectable($"{planet.Name}  |  Orbit {planet.OrbitRadius:F1}", i == _selectedIndex))
+            if (ImGui.Selectable($"{planet.Name}  |  Orbit {planet.Orbit.Radius:F1}", i == _selectedIndex))
             {
                 SelectPlanet(i);
             }
@@ -92,11 +109,13 @@ internal sealed class SolarSystemOverview : IDisposable
             FrameSystem();
         }
 
+        ImGui.Checkbox("Planets orbit", ref _orbiting);
         return edit ? _layout.Planets[_selectedIndex] : null;
     }
 
-    public void Render(Renderer renderer, int clientWidth, int width, int height, Vector2? pick)
+    public void Render(Renderer renderer, int clientWidth, int width, int height, Vector2? pick, float interpolation)
     {
+        MovePlanets(interpolation);
         _ring ??= SystemGeometry.CreateOrbitRing(renderer);
         _ringMaterial ??= renderer.CreateMaterial(state: new RenderState { DoubleSided = true });
         _selectionRing ??= SystemGeometry.CreateOrbitRing(renderer, innerRadius: 0.86f);
@@ -120,8 +139,9 @@ internal sealed class SolarSystemOverview : IDisposable
             OrbitingPlanet planet = _layout.Planets[i];
             bool selected = i == _selectedIndex;
             float radius = view.DisplayRadius(planet.PreviewRadius);
-            Matrix4x4 world = Matrix4x4.CreateScale(radius) * Matrix4x4.CreateTranslation(planet.Position);
-            Vector3 light = Vector3.Normalize(Vector3.Normalize(-planet.Position) + view.Outward * 0.72f);
+            Vector3 position = GetPosition(planet);
+            Matrix4x4 world = Matrix4x4.CreateScale(radius / PlanetSurface.Radius) * Matrix4x4.CreateTranslation(position);
+            Vector3 light = Vector3.Normalize(Vector3.Normalize(-position) + view.Outward * 0.72f);
             renderer.Draw(Preview(renderer, planet), renderer.DefaultMaterial, world, view.Camera, PreviewBrightness, light);
 
             // Orbit guides are useful at system scale and would otherwise obscure a close-up.
@@ -131,16 +151,25 @@ internal sealed class SolarSystemOverview : IDisposable
             }
 
             Vector3 guideColor = Vector3.Lerp(Background, selected ? SelectedColor : RingColor, guideOpacity);
-            renderer.Draw(_ring, _ringMaterial, Matrix4x4.CreateScale(planet.OrbitRadius), view.Camera,
+            renderer.Draw(_ring, _ringMaterial, Matrix4x4.CreateScale(planet.Orbit.Radius), view.Camera,
                 guideColor, Vector3.UnitY);
             if (selected)
             {
-                Matrix4x4 target = Matrix4x4.CreateScale(radius * 1.6f) * Matrix4x4.CreateTranslation(planet.Position);
+                Matrix4x4 target = Matrix4x4.CreateScale(radius * 1.6f) * Matrix4x4.CreateTranslation(position);
                 renderer.Draw(_selectionRing, _ringMaterial, target, view.Camera, guideColor, Vector3.UnitY);
             }
         }
 
-        _effects.Composite(view, _layout.Planets);
+        _effects.Composite(view, _layout.Planets, _renderTime);
+    }
+
+    private void MovePlanets(float interpolation)
+    {
+        // Draw between the last two ticks, like other simulated movement.
+        double time = _orbiting ? Math.Max(_ticks - 1 + interpolation, 0) * _tickLength : _ticks * _tickLength;
+        Orbit focused = _layout.Planets[_selectedIndex].Orbit;
+        if (!_framingSystem) _camera.Follow(focused.GetPosition(time) - focused.GetPosition(_renderTime));
+        _renderTime = time;
     }
 
     private void PickPlanet(Ray ray, SolarView view)
@@ -151,7 +180,7 @@ internal sealed class SolarSystemOverview : IDisposable
         for (int i = 0; i < _layout.Planets.Count; i++)
         {
             OrbitingPlanet planet = _layout.Planets[i];
-            float hit = RayDistance(origin, direction, planet.Position, view.DisplayRadius(planet.PreviewRadius) * 1.10f);
+            float hit = RayDistance(origin, direction, GetPosition(planet), view.DisplayRadius(planet.PreviewRadius) * 1.10f);
             if (hit < nearest)
             {
                 selected = i;
@@ -186,8 +215,7 @@ internal sealed class SolarSystemOverview : IDisposable
             return preview.Mesh;
         }
 
-        var (vertices, indices) = PlanetTerrain.CreatePreview(planet.Definition.Terrain);
-        Mesh mesh = renderer.CreateMesh(vertices, indices);
+        Mesh mesh = PlanetSurface.BuildPreview(planet.Definition.Terrain).CreateSingleMesh(renderer);
         preview.Mesh?.Dispose();
         _previews[planet.Number] = (planet.Definition.Terrain, mesh);
         return mesh;

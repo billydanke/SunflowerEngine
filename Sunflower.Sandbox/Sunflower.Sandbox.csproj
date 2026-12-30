@@ -11,9 +11,10 @@
   <ItemGroup>
     <PackageReference Include="Silk.NET.OpenGL.Extensions.ImGui" Version="2.23.0" />
     <ProjectReference Include="..\Sunflower.Engine\Sunflower.Engine.csproj" />
+    <ProjectReference Include="..\Sunflower.Planets\Sunflower.Planets.csproj" />
     <ProjectReference Include="..\Sunflower.Simulation\Sunflower.Simulation.csproj" />
-    <EmbeddedResource Include="Planet/Atmosphere.frag" LogicalName="Sunflower.Sandbox.Planet.Atmosphere.frag" />
     <EmbeddedResource Include="Solar/SolarSystemEffects.frag" LogicalName="Sunflower.Sandbox.Solar.SolarSystemEffects.frag" />
+    <InternalsVisibleTo Include="Sunflower.Tests" />
   </ItemGroup>
 
 </Project>
